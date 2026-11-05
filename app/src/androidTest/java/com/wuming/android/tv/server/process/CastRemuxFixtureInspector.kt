@@ -26,7 +26,13 @@ object CastRemuxFixtureInspector {
                 private val header = mutableListOf<Int>()
                 override fun format(format: Format) {
                     mime = format.sampleMimeType!!
-                    if (mime == "video/avc") { assertEquals(160, format.width); assertEquals(96, format.height) }
+                    if (mime == "video/avc") {
+                        assertEquals(160, format.width); assertEquals(96, format.height)
+                        assertEquals("MP4 must retain SPS and PPS", 2, format.initializationData.size)
+                        fun hex(value: String) = value.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+                        assertArrayEquals(hex("000000016742c00ada0a36c044000003000400000300503c489a80"), format.initializationData[0])
+                        assertArrayEquals(hex("0000000168ce0fc8"), format.initializationData[1])
+                    }
                     else { assertEquals("audio/mp4a-latm", mime); assertEquals(48000, format.sampleRate); assertEquals(1, format.channelCount) }
                     counts[mime] = 0
                     timelines += { assertTrue("Collapsed $mime timeline", last - first > 2_800_000 && last - first < 3_200_000) }

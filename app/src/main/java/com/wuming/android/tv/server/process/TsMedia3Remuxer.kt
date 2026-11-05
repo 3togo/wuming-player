@@ -11,6 +11,7 @@ import androidx.media3.extractor.*
 import androidx.media3.extractor.ts.TsExtractor
 import com.wuming.android.tv.utils.AppLog
 import com.wuming.tv.core.playback.RemuxTimestampSequence
+import com.wuming.tv.core.playback.AnnexBAccessUnit
 import java.io.ByteArrayOutputStream
 import java.io.EOFException
 import java.io.File
@@ -42,7 +43,12 @@ internal object TsMedia3Remuxer {
             val writer = MediaMuxer(target.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
             muxer = writer
             selected.forEach { track ->
-                track.index = writer.addTrack(MediaFormatUtil.createMediaFormatFromFormat(track.format!!))
+                val format = track.format!!
+                val androidFormat = MediaFormatUtil.createMediaFormatFromFormat(format)
+                if (track.annexB) format.initializationData.forEachIndexed { index, bytes ->
+                    androidFormat.setByteBuffer("csd-$index", ByteBuffer.wrap(AnnexBAccessUnit.fourByteStartCodes(bytes)))
+                }
+                track.index = writer.addTrack(androidFormat)
                 track.writer = writer
             }
             writer.start()
@@ -96,6 +102,10 @@ internal object TsMedia3Remuxer {
         private val discard = DiscardingTrackOutput()
         private val pending = ByteArrayOutputStream()
         private val timeline = RemuxTimestampSequence()
+        val annexB: Boolean get() = when (format?.sampleMimeType) {
+            "video/avc", "video/hevc" -> true
+            else -> false
+        }
         override fun format(value: Format) {
             val before = format
             if (before != null) {
@@ -131,9 +141,12 @@ internal object TsMedia3Remuxer {
             val bytes = pending.toByteArray()
             val start = bytes.size - offset - size
             require(size in 1..SAMPLE_LIMIT && offset >= 0 && start >= 0)
+            // Some Android muxers only recognize four-byte prefixes in CSD and access units.
+            val sample = if (annexB) AnnexBAccessUnit.fourByteStartCodes(bytes.copyOfRange(start, start + size)) else bytes.copyOfRange(start, start + size)
+            require(sample.size <= SAMPLE_LIMIT)
             val info = MediaCodec.BufferInfo()
-            info.set(start, size, timeline.next(timeUs), muxerFlags(flags, crypto != null))
-            output.writeSampleData(index, ByteBuffer.wrap(bytes), info)
+            info.set(0, sample.size, timeline.next(timeUs), muxerFlags(flags, crypto != null))
+            output.writeSampleData(index, ByteBuffer.wrap(sample), info)
             samples++
             pending.reset()
             pending.write(bytes, bytes.size - offset, offset)

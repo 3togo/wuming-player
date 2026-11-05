@@ -59,6 +59,7 @@ public class CastRemuxInstrumentedTest {
             assertEquals(sourceSamples, outputSamples);
             assertEquals(Integer.valueOf(30), outputSamples.get("video/avc"));
             assertTrue(outputSamples.get("audio/mp4a-latm") > 100);
+            CastRemuxPlaybackFixture.verify(output);
             String run = InstrumentationRegistry.getArguments().getString("smoke_run_id", "");
             if (run.matches("[A-Za-z0-9._-]{1,160}")) {
                 File artifact = new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(), "smoke/remux-" + run + ".mp4");
