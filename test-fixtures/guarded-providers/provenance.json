@@ -13,7 +13,7 @@
     },
     {
       "path": "desktop/src/test/resources/guarded/WebViewProbe-dexed.jar",
-      "sha256": "33bf120bb56b470e92d88038e5681b778dd6af3fe687d88562a2a0f7809671c8"
+      "sha256": "355c0c4959dfa0da7b6b99916669786d6f4d46fa6ea3508e4080e1c1f9b09d68"
     }
   ]
 }

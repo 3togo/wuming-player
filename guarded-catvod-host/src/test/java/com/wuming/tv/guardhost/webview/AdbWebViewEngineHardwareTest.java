@@ -9,10 +9,13 @@ import static org.junit.Assert.assertTrue;
 import org.junit.Assume;
 import org.junit.Test;
 
+import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Hardware integration test for {@link AdbWebViewEngine}. It only runs when a device serial is supplied
@@ -31,6 +34,7 @@ public class AdbWebViewEngineHardwareTest {
         WebViewEngine engine = new AdbWebViewEngine();
         CountDownLatch finished = new CountDownLatch(1);
         AtomicReference<String> finishedUrl = new AtomicReference<>();
+        AtomicInteger intercepted = new AtomicInteger();
         WebViewClientBridge bridge = new WebViewClientBridge() {
             @Override
             public void onPageStarted(String url) {
@@ -53,14 +57,20 @@ public class AdbWebViewEngineHardwareTest {
 
             @Override
             public WebResourceResponse shouldInterceptRequest(WebResourceRequest request) {
-                return null;
+                intercepted.incrementAndGet();
+                return new WebResourceResponse("text/html", "UTF-8", new ByteArrayInputStream(
+                    "<html><body>WebView bridge fixture</body></html>".getBytes(StandardCharsets.UTF_8)));
             }
         };
 
-        engine.loadUrl("https://www.example.com/", Collections.emptyMap(), bridge);
-        assertTrue("device WebView onPageFinished not received within timeout",
-            finished.await(20, TimeUnit.SECONDS));
-        assertEquals("https://www.example.com/", finishedUrl.get());
-        engine.destroy();
+        try {
+            engine.loadUrl("https://www.example.com/", Collections.emptyMap(), bridge);
+            assertTrue("device WebView onPageFinished not received within timeout",
+                finished.await(20, TimeUnit.SECONDS));
+            assertEquals("https://www.example.com/", finishedUrl.get());
+            assertTrue("device request interception did not reach the host", intercepted.get() > 0);
+        } finally {
+            engine.destroy();
+        }
     }
 }

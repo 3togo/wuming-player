@@ -11,5 +11,7 @@ run `python3 scripts/build-guarded-fixtures.py`. The script records D8/version/A
 settings and output hashes in provenance.json. Only probe class files go into D8;
 the stub, Android framework and Google SDK implementations are not packaged.
 GmsProbe accesses a GMS class name by reflection; WebViewProbe uses Android WebView.
+WebViewProbe returns project-authored HTML through its request interception callback;
+its example URL identifies the page without requiring public network access.
 The jars are test-only and are not included in production APKs. Hardware checks
 remain opt-in; rebuilding them is not a device-test result.
