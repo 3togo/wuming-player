@@ -53,6 +53,12 @@ public class CastRemuxInstrumentedTest {
             File output = new File(directory, "fixture.mp4");
             assertTrue("Platform remux rejected generated H.264/AAC", remux(staged, output));
             assertTrue(output.length() > 0);
+            String run = InstrumentationRegistry.getArguments().getString("smoke_run_id", "");
+            if (run.matches("[A-Za-z0-9._-]{1,160}")) {
+                File artifact = new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(), "smoke/remux-" + run + ".mp4");
+                Files.createDirectories(artifact.getParentFile().toPath());
+                Files.copy(output.toPath(), artifact.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            }
             // Byte-pinned TS fixture independently counted with ffprobe: 30 AVC and 142 AAC packets.
             Map<String, Integer> sourceSamples = Map.of("video/avc", 30, "audio/mp4a-latm", 142);
             Map<String, Integer> outputSamples = CastRemuxFixtureInspector.inspect(output);
@@ -60,12 +66,7 @@ public class CastRemuxInstrumentedTest {
             assertEquals(Integer.valueOf(30), outputSamples.get("video/avc"));
             assertTrue(outputSamples.get("audio/mp4a-latm") > 100);
             CastRemuxPlaybackFixture.verify(output);
-            String run = InstrumentationRegistry.getArguments().getString("smoke_run_id", "");
-            if (run.matches("[A-Za-z0-9._-]{1,160}")) {
-                File artifact = new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(), "smoke/remux-" + run + ".mp4");
-                Files.createDirectories(artifact.getParentFile().toPath());
-                Files.copy(output.toPath(), artifact.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-            }
+
         } finally {
             server.stop();
             deleteOwnedDirectory(directory);

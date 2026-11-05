@@ -533,7 +533,7 @@
   "supportingArtifacts": [
     {
       "path": "app/build.gradle",
-      "sha256": "c81630b478c94197548eba49fde17aef74a2892bf261c73af1fc0de45d97e61f"
+      "sha256": "5916a811859b6ff32252e098cb55e4c45e60bb5340291ca2cbdb2608c76ab11c"
     },
     {
       "path": "app/src/androidTest/assets/cast-remux/README.md",
@@ -1165,7 +1165,7 @@
     },
     {
       "path": "docs/public-maven-inventory.json",
-      "sha256": "654a07986419c336bbd1303d5e6f23096bbf9245d438abaa0562f00652315ae2"
+      "sha256": "4e39b2baa13416b06f29dcd8d9d7b1e1f228d5bfb9429a4d33b97e73b7c3c893"
     },
     {
       "path": "docs/public-native-dependency-inventory.json",
@@ -1185,7 +1185,7 @@
     },
     {
       "path": "gradle/libs.versions.toml",
-      "sha256": "e5b5673262e1d7951a17a0b07701fd40b4443982efeefc6c5f4c1b72cc45bb81"
+      "sha256": "16b048a03cfb52a053220d8e77fc460af06cbdbbade12f748f585ad1765f9d20"
     },
     {
       "path": "gradle/public-provenance.gradle",
@@ -2934,6 +2934,10 @@
     {
       "path": "app/src/main/res/drawable/ic_setting_validate.xml",
       "sha256": "1a59069cfa0f58e7fce917d6be27e6e2b9e1753fdedd8fd3512db57b51ac9da3"
+    },
+    {
+      "path": "third_party/package-assets/third-party/maven/androidx.media3__media3-muxer__1.10.1/publisher.pom",
+      "sha256": "baef533509b8fc83c562bb2caf27d613324f8a05e572f2230bfd99f41f83bb4f"
     }
   ]
 }

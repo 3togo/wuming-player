@@ -1,30 +1,31 @@
 package com.wuming.android.tv.server.process
 
-import android.media.MediaCodec
-import android.media.MediaMuxer
 import androidx.media3.common.C
 import androidx.media3.common.DataReader
 import androidx.media3.common.Format
-import androidx.media3.common.util.MediaFormatUtil
 import androidx.media3.common.util.ParsableByteArray
+import androidx.media3.common.util.TimestampAdjuster
 import androidx.media3.extractor.*
+import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
 import androidx.media3.extractor.ts.TsExtractor
+import androidx.media3.muxer.BufferInfo
+import androidx.media3.muxer.FileOutputStreamSeekableMuxerOutput
+import androidx.media3.muxer.Mp4Muxer
 import com.wuming.android.tv.utils.AppLog
 import com.wuming.tv.core.playback.RemuxTimestampSequence
-import com.wuming.tv.core.playback.AnnexBAccessUnit
 import java.io.ByteArrayOutputStream
 import java.io.EOFException
 import java.io.File
+import java.io.FileOutputStream
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 
-/** Android muxer port. Media3 owns TS/AAC/AVC parsing instead of vendor MediaExtractor quirks. */
+/** Media3 owns demuxing and MP4 writing to avoid vendor parser and timestamp quirks. */
 internal object TsMedia3Remuxer {
     private const val SAMPLE_LIMIT = 2 * 1024 * 1024
     private const val TAG = "CastMediaRelay"
 
     @JvmStatic fun remux(source: File, target: File, inputLimit: Long, outputLimit: Long): Boolean {
-        var muxer: MediaMuxer? = null
         return try {
             require(source.length() in 1..inputLimit)
             val tracks = linkedMapOf<Int, Track>()
@@ -40,39 +41,37 @@ internal object TsMedia3Remuxer {
                 tracks.values.firstOrNull { it.type == C.TRACK_TYPE_AUDIO && it.format != null },
             )
             require(selected.any { it.type == C.TRACK_TYPE_VIDEO }) { "TS has no video track" }
-            val writer = MediaMuxer(target.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
-            muxer = writer
-            selected.forEach { track ->
-                val format = track.format!!
-                val androidFormat = MediaFormatUtil.createMediaFormatFromFormat(format)
-                if (track.annexB) format.initializationData.forEachIndexed { index, bytes ->
-                    androidFormat.setByteBuffer("csd-$index", ByteBuffer.wrap(AnnexBAccessUnit.fourByteStartCodes(bytes)))
-                }
-                track.index = writer.addTrack(androidFormat)
-                track.writer = writer
+            FileOutputStream(target).use { stream ->
+                Mp4Muxer.Builder(FileOutputStreamSeekableMuxerOutput(stream))
+                    .setSampleBatchingEnabled(false).build().use { writer ->
+                        selected.forEach { track ->
+                            track.index = writer.addTrack(track.format!!)
+                            track.writer = writer
+                        }
+                        // A fresh demuxer retains the first and last access units, including EOF flushing.
+                        extract(source, output) { check(target.length() <= outputLimit) { "Remux output exceeds budget" } }
+                        require(selected.all { it.samples > 0 }) { "Remux lost a selected track" }
+                    }
             }
-            writer.start()
-            // A fresh demuxer retains the first and last access units, including EOF flushing.
-            extract(source, output) { check(target.length() <= outputLimit) { "Remux output exceeds budget" } }
-            require(selected.all { it.samples > 0 }) { "Remux lost a selected track" }
-            writer.stop()
             AppLog.i(TAG, "Media3 remux samples=" + selected.map { it.samples } + " bytes=" + target.length())
             !Thread.currentThread().isInterrupted && target.length() in 1..outputLimit
         } catch (failure: Exception) {
             AppLog.e(TAG, "TS remux failed; retaining progressive TS fallback", failure)
             false
-        } finally {
-            try { muxer?.release() } catch (cleanup: RuntimeException) { AppLog.e(TAG, "Muxer release failed", cleanup) }
         }
     }
 
     @JvmStatic fun muxerFlags(flags: Int, encrypted: Boolean): Int {
         require(!encrypted && flags and C.BUFFER_FLAG_ENCRYPTED == 0) { "Encrypted TS is unsupported" }
-        return if (flags and C.BUFFER_FLAG_KEY_FRAME != 0) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0
+        return if (flags and C.BUFFER_FLAG_KEY_FRAME != 0) C.BUFFER_FLAG_KEY_FRAME else 0
     }
 
+    @JvmStatic fun newTimestampAdjuster(): TimestampAdjuster = TimestampAdjuster(TimestampAdjuster.MODE_NO_OFFSET)
+
     private fun extract(source: File, output: ExtractorOutput, budget: () -> Unit = {}) {
-        val extractor = TsExtractor()
+        // Keep the shared source clock: independently zeroing a negative leading audio
+        // timestamp would erase its offset relative to video when enforcing monotonicity.
+        val extractor = TsExtractor(TsExtractor.MODE_SINGLE_PMT, newTimestampAdjuster(), DefaultTsPayloadReaderFactory())
         try {
             extractor.init(output)
             RandomAccessFile(source, "r").use { file ->
@@ -96,16 +95,12 @@ internal object TsMedia3Remuxer {
 
     private class Track(val type: Int) : TrackOutput {
         var format: Format? = null
-        var writer: MediaMuxer? = null
+        var writer: Mp4Muxer? = null
         var index = -1
         var samples = 0
         private val discard = DiscardingTrackOutput()
         private val pending = ByteArrayOutputStream()
         private val timeline = RemuxTimestampSequence()
-        val annexB: Boolean get() = when (format?.sampleMimeType) {
-            "video/avc", "video/hevc" -> true
-            else -> false
-        }
         override fun format(value: Format) {
             val before = format
             if (before != null) {
@@ -141,11 +136,9 @@ internal object TsMedia3Remuxer {
             val bytes = pending.toByteArray()
             val start = bytes.size - offset - size
             require(size in 1..SAMPLE_LIMIT && offset >= 0 && start >= 0)
-            // Some Android muxers only recognize four-byte prefixes in CSD and access units.
-            val sample = if (annexB) AnnexBAccessUnit.fourByteStartCodes(bytes.copyOfRange(start, start + size)) else bytes.copyOfRange(start, start + size)
+            val sample = bytes.copyOfRange(start, start + size)
             require(sample.size <= SAMPLE_LIMIT)
-            val info = MediaCodec.BufferInfo()
-            info.set(0, sample.size, timeline.next(timeUs), muxerFlags(flags, crypto != null))
+            val info = BufferInfo(timeline.next(timeUs), sample.size, muxerFlags(flags, crypto != null))
             output.writeSampleData(index, ByteBuffer.wrap(sample), info)
             samples++
             pending.reset()

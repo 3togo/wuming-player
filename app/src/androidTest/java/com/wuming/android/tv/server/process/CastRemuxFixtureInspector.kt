@@ -15,6 +15,7 @@ object CastRemuxFixtureInspector {
     @JvmStatic fun inspect(source: File): Map<String, Int> {
         val counts = linkedMapOf<String, Int>()
         val timelines = mutableListOf<() -> Unit>()
+        val firstTimestamps = linkedMapOf<String, Long>()
         val extractor = Mp4Extractor()
         extractor.init(object : ExtractorOutput {
             override fun endTracks() {}
@@ -51,7 +52,7 @@ object CastRemuxFixtureInspector {
                     assertEquals(0, offset)
                     assertNull(crypto)
                     assertTrue("Non-increasing $mime timestamp", timeUs > last)
-                    if (first < 0) first = timeUs
+                    if (first < 0) { first = timeUs; firstTimestamps[mime] = timeUs }
                     last = timeUs
                     if (mime == "audio/mp4a-latm" && header.size >= 2) assertFalse("ADTS remains inside MP4", header[0] == 255 && header[1] and 0xf6 == 0xf0)
                     header.clear()
@@ -76,6 +77,8 @@ object CastRemuxFixtureInspector {
             }
         } finally { extractor.release() }
         timelines.forEach { it() }
+        assertTrue("Preserve the source's 21.333ms audio/video offset: $firstTimestamps",
+            kotlin.math.abs(firstTimestamps.getValue("video/avc") - firstTimestamps.getValue("audio/mp4a-latm") - 21333L) <= 1000)
         assertEquals(setOf("video/avc", "audio/mp4a-latm"), counts.keys)
         return counts
     }

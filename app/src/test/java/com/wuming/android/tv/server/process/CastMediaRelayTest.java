@@ -59,6 +59,13 @@ public class CastMediaRelayTest {
     }
 
     @Test
+    public void remuxKeepsAudioAndVideoOnTheOriginalTimestampClock() {
+        var clock = TsMedia3Remuxer.newTimestampAdjuster();
+        assertEquals(1_421_333L, clock.adjustTsTimestamp(127_920L));
+        assertEquals(1_400_000L, clock.adjustTsTimestamp(126_000L));
+    }
+
+    @Test
     public void translatesExtractorFlagsForMediaMuxer() {
         assertEquals(MediaCodec.BUFFER_FLAG_KEY_FRAME, TsMedia3Remuxer.muxerFlags(C.BUFFER_FLAG_KEY_FRAME, false));
         // Media3 emits complete access units; extractor EOS must not become a muxer codec-config flag.
