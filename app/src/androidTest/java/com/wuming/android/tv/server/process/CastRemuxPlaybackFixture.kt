@@ -2,6 +2,9 @@ package com.wuming.android.tv.server.process
 
 import android.os.SystemClock
 import android.view.ViewGroup
+import androidx.media3.common.Player
+import com.wuming.android.tv.player.exo.ExoUtil
+import com.wuming.android.tv.player.engine.PlayerEngine
 import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
@@ -22,7 +25,7 @@ object CastRemuxPlaybackFixture {
                     activity.findViewById<ViewGroup>(android.R.id.custom).addView(surface,
                         ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
                     view = surface
-                    val engine = ExoPlayer.Builder(activity).build()
+                    val engine = ExoUtil.buildPlayer(PlayerEngine.HARD, object : Player.Listener {})
                     player = engine
                     surface.player = engine
                     engine.volume = 0f
@@ -36,7 +39,7 @@ object CastRemuxPlaybackFixture {
                 while (SystemClock.elapsedRealtime() < deadline && (frames < 15 || progress < 2000)) {
                     scenario.onActivity {
                         val engine = player!!
-                        assertNull("Remuxed MP4 must decode", engine.playerError)
+                        engine.playerError?.let { throw AssertionError("Remuxed MP4 must decode", it) }
                         engine.videoDecoderCounters?.let { counters -> counters.ensureUpdated(); frames = counters.renderedOutputBufferCount }
                         progress = engine.currentPosition
                     }
