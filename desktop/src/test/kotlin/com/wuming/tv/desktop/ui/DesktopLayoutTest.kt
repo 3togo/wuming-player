@@ -103,6 +103,21 @@ class DesktopLayoutTest {
                 for ((width, height) in listOf(960 to 620, 1280 to 800)) {
                     render(shell, width, height, "catalogue-$width")
                     assertTrue("Catalogue keeps usable height: ${field<JList<*>>(panel, "results").parent.height} at $width×$height", field<JList<*>>(panel, "results").parent.height >= 240)
+                    listOf("thumbnailSize", "thumbnailsPerPage", "thumbnailPrevious", "thumbnailPageLabel", "thumbnailNext").forEach { name ->
+                        val control = field<JComponent>(panel, name)
+                        assertTrue("$name has usable bounds", control.width > 0 && control.height > 0)
+                        var child: Component = control
+                        while (child !== panel) {
+                            val parent = child.parent
+                            assertTrue("$name remains inside ${parent.javaClass.simpleName}",
+                                child.x >= 0 && child.y >= 0 && child.x + child.width <= parent.width && child.y + child.height <= parent.height)
+                            child = parent
+                        }
+                    }
+                    val typeViewport = field<JScrollPane>(panel, "typeScroll").viewport
+                    field<JPanel>(panel, "typeBar").components.forEach { chip ->
+                        assertTrue("Category chip fits its rail: y=${chip.y}, height=${chip.height}, viewport=${typeViewport.height}", chip.y >= 0 && chip.y + chip.height <= typeViewport.height)
+                    }
                     assertFalse(field<JPanel>(panel, "playerActions").isVisible)
                     assertFalse(field<JPanel>(panel, "episodeActions").isVisible)
                     assertFalse(field<JPanel>(panel, "auditActions").isVisible)

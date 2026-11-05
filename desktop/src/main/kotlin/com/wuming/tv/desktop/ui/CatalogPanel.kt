@@ -108,7 +108,7 @@ class CatalogPanel(
     private val userLibrary: DesktopUserLibrary = DesktopUserLibrary.openDefault(),
     private val onBackRequested: (() -> Unit)? = null,
     private val onCastRequested: ((CatalogPlayback, String, () -> Unit) -> Unit)? = null,
-) : JPanel(BorderLayout(8, 10)), AutoCloseable {
+) : JPanel(BorderLayout(8, 6)), AutoCloseable {
     private val logger = Logger.getLogger("tvbox.ui.catalog")
     private val selectionStore = DesktopCatalogSelectionStore(preferences)
     private val catalogSettings = DesktopCatalogSettings(preferences)
@@ -169,14 +169,21 @@ class CatalogPanel(
         (field.formatter as javax.swing.text.NumberFormatter).commitsOnValidEdit = true
         field.toolTipText = "Sets page-marker spacing while the video list remains continuously scrollable."
     }
-    private val thumbnailPrevious = JButton("‹ Previous page").apply { accessibleContext.accessibleName = "Previous video page" }
-    private val thumbnailNext = JButton("Next page ›").apply { accessibleContext.accessibleName = "Next video page" }
-    private val thumbnailPageLabel = JLabel()
+    private val thumbnailPrevious = JButton("‹").apply {
+        toolTipText = "Previous video page"
+        accessibleContext.accessibleName = "Previous video page"
+    }
+    private val thumbnailNext = JButton("›").apply {
+        toolTipText = "Next video page"
+        accessibleContext.accessibleName = "Next video page"
+    }
+    private val thumbnailPageLabel = JLabel().apply { minimumSize = Dimension(0, 0) }
     private val thumbnailSize = JSlider(
         DesktopCatalogSettings.MIN_THUMBNAIL_SCALE,
         DesktopCatalogSettings.MAX_THUMBNAIL_SCALE,
         catalogSettings.thumbnailScalePercent,
     ).apply {
+        preferredSize = Dimension(110, preferredSize.height)
         accessibleContext.accessibleName = "Thumbnail size"
         toolTipText = "Adjust video card size relative to the catalogue area"
     }
@@ -287,6 +294,7 @@ class CatalogPanel(
     private val speedOptions = doubleArrayOf(0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0)
     private var speedIndex = 2
     private val playbackStartup = JLabel().apply { isVisible = false }
+    private var progressStrip: JPanel? = null
     private var playbackStartupNanos = 0L
     private var playbackStartupStage = ""
     private var playbackStartupStep = 1
@@ -324,7 +332,7 @@ class CatalogPanel(
 
     init {
         userLibrary.privacy.privateViewing = privateViewing.isSelected
-        border = BorderFactory.createEmptyBorder(12, 12, 12, 12)
+        border = BorderFactory.createEmptyBorder(4, 4, 4, 4)
         results.selectionMode = ListSelectionModel.SINGLE_SELECTION
         results.layoutOrientation = JList.HORIZONTAL_WRAP
         results.visibleRowCount = -1
@@ -540,8 +548,8 @@ class CatalogPanel(
     }
 
     private fun browser(): JPanel = JPanel(BorderLayout(8, 8)).apply {
-        add(JPanel(BorderLayout(0, 10)).apply {
-            add(JPanel(BorderLayout(0, 6)).apply {
+        add(JPanel(BorderLayout(0, 4)).apply {
+            add(JPanel(BorderLayout(0, 2)).apply {
                 add(JPanel(BorderLayout(16, 0)).apply {
                     add(pageTitle, BorderLayout.WEST)
                     sources.preferredSize = Dimension(340, 36)
@@ -569,22 +577,26 @@ class CatalogPanel(
         }, BorderLayout.NORTH)
         status.addPropertyChangeListener("text") { updateStatusPresentation() }
         updateStatusPresentation()
-        val resultPanel = JPanel(BorderLayout(6, 8)).apply {
+        val resultPanel = JPanel(BorderLayout(6, 2)).apply {
             add(JPanel(BorderLayout()).apply {
                 add(emptyState, BorderLayout.CENTER)
                 add(JPanel(BorderLayout(12, 0)).apply {
                     add(JPanel(FlowLayout(FlowLayout.LEFT, 6, 2)).apply {
-                        add(JLabel("Thumbnail size:"))
+                        add(JLabel("Size:"))
                         add(thumbnailSize)
                         add(thumbnailSizeLabel)
                     }, BorderLayout.WEST)
-                    add(JPanel(FlowLayout(FlowLayout.RIGHT, 8, 2)).apply {
-                        add(JLabel("Page size:"))
-                        add(thumbnailsPerPage)
-                        add(thumbnailPrevious)
-                        add(thumbnailPageLabel)
-                        add(thumbnailNext)
-                    }, BorderLayout.EAST)
+                    add(JPanel(BorderLayout(6, 0)).apply {
+                        add(JPanel(FlowLayout(FlowLayout.LEFT, 4, 2)).apply {
+                            add(JLabel("Page size:"))
+                            add(thumbnailsPerPage)
+                        }, BorderLayout.WEST)
+                        add(thumbnailPageLabel, BorderLayout.CENTER)
+                        add(JPanel(FlowLayout(FlowLayout.RIGHT, 4, 2)).apply {
+                            add(thumbnailPrevious)
+                            add(thumbnailNext)
+                        }, BorderLayout.EAST)
+                    }, BorderLayout.CENTER)
                 }, BorderLayout.SOUTH)
             }, BorderLayout.SOUTH)
             add(filterBar, BorderLayout.NORTH)
@@ -705,10 +717,11 @@ class CatalogPanel(
     private fun actionBar(): JPanel = JPanel(BorderLayout(0, 6)).apply {
         border = BorderFactory.createCompoundBorder(
             BorderFactory.createMatteBorder(1, 0, 0, 0, DesktopTvTheme.TILE),
-            BorderFactory.createEmptyBorder(6, 0, 0, 0),
+            BorderFactory.createEmptyBorder(4, 0, 0, 0),
         )
         add(JPanel(BorderLayout(0, 4)).apply {
-            add(status, BorderLayout.NORTH)
+            progressStrip = this
+            isVisible = false
             add(JPanel(FlowLayout(FlowLayout.LEFT, 6, 0)).apply {
                 add(progressBar)
                 add(playbackStartup)
@@ -721,6 +734,8 @@ class CatalogPanel(
                     add(loadDetails)
                     add(keep)
                 }, BorderLayout.WEST)
+                status.minimumSize = Dimension(0, 0)
+                add(status, BorderLayout.CENTER)
                 add(JButton("Source tools").apply {
                     toolTipText = "Show source audit controls"
                     addActionListener { auditActions.isVisible = !auditActions.isVisible; revalidate() }
@@ -1187,11 +1202,12 @@ class CatalogPanel(
             if (category.pageCount > 0) category.total.toString() else "?"
         } else allItems.size.toString()
         thumbnailPageLabel.text = "$first–$last of $total · Page $displayPage / ${if (count == 0) "?" else count}"
-        thumbnailPageLabel.toolTipText = if (category != null) {
+        thumbnailPageLabel.toolTipText = thumbnailPageLabel.text + ". " + if (category != null) {
             "Scroll continuously; the next source page loads at the end of the list."
         } else {
             "Scroll continuously or use Previous and Next to jump by a page."
         }
+        thumbnailPageLabel.toolTipText = thumbnailPageLabel.text + ". Scroll continuously or jump by a page."
         thumbnailPrevious.isEnabled = thumbnailPage > 0
         thumbnailNext.isEnabled = when {
             category != null -> thumbnailPage + 1 < loadedPages || category.hasNext
@@ -1261,6 +1277,7 @@ class CatalogPanel(
         val last = if (allItems.isEmpty()) 0 else minOf((thumbnailPage + 1) * size, allItems.size)
         val total = category?.let { if (it.pageCount > 0) it.total.toString() else "?" } ?: allItems.size.toString()
         thumbnailPageLabel.text = "$first–$last of $total · Page ${thumbnailPage + 1} / $count"
+        thumbnailPageLabel.toolTipText = thumbnailPageLabel.text + ". Scroll continuously or jump by a page."
         thumbnailPrevious.isEnabled = thumbnailPage > 0
         thumbnailNext.isEnabled = thumbnailPage + 1 < loadedPages || category?.hasNext == true
         updateCategoryActions()
@@ -1931,6 +1948,7 @@ class CatalogPanel(
     private fun showProgress(show: Boolean) {
         progressBar.isVisible = show
         progressBar.isIndeterminate = false
+        progressStrip?.isVisible = show || playbackStartup.isVisible
     }
 
     private fun updatePlaybackState(state: PlaybackState) {
@@ -2266,6 +2284,7 @@ class CatalogPanel(
 
     private fun updateStatusPresentation() {
         val showEmpty = items.isEmpty() && !showingDetails
+        status.toolTipText = status.text
         emptyState.text = status.text
         emptyState.isVisible = showEmpty
         status.isVisible = !showEmpty
@@ -2554,7 +2573,7 @@ private data class BrowseSnapshot(
 
 private const val AUTOMATIC_HOME_SETTLE_MILLIS = 2_000
 private const val MAX_CONCURRENT_SOURCES = 4
-private const val TYPE_RAIL_HEIGHT = 44
+private const val TYPE_RAIL_HEIGHT = 56
 private const val FILTER_ROW_HEIGHT = 48
 private const val BROWSER_RESULTS = "results"
 private const val BROWSER_DETAILS = "details"
