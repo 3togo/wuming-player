@@ -28,7 +28,7 @@ public class CastRemuxInstrumentedTest {
         for (int i = 0; i < segments.length; i++) {
             try (var stream = InstrumentationRegistry.getInstrumentation().getContext()
                     .getAssets().open("cast-remux/segment-0" + i + ".ts")) {
-                segments[i] = stream.readAllBytes();
+                segments[i] = com.google.common.io.ByteStreams.toByteArray(stream);
             }
             sizes[i] = segments[i].length;
             expected.write(segments[i]);

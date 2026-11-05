@@ -31,7 +31,7 @@ public class PlaybackDiagnosticsInstrumentedTest {
                     if (path.equals("/segment-01.ts")) resume.await(25, TimeUnit.SECONDS);
                     String asset = "playback-diagnostics" + path;
                     byte[] data;
-                    try (java.io.InputStream input = assets.open(asset)) { data = input.readAllBytes(); }
+                    try (java.io.InputStream input = assets.open(asset)) { data = com.google.common.io.ByteStreams.toByteArray(input); }
                     return newFixedLengthResponse(Response.Status.OK, path.endsWith(".m3u8") ? "application/vnd.apple.mpegurl" : path.endsWith(".mp4") ? "video/mp4" : "video/mp2t",
                             new ByteArrayInputStream(data), data.length);
                 } catch (Exception failure) { return newFixedLengthResponse(Response.Status.INTERNAL_ERROR, "text/plain", "fixture failure"); }
@@ -95,7 +95,7 @@ public class PlaybackDiagnosticsInstrumentedTest {
                 String run = InstrumentationRegistry.getArguments().getString("smoke_run_id", "manual");
                 java.io.File report = new java.io.File(InstrumentationRegistry.getInstrumentation().getTargetContext()
                         .getCacheDir(), "smoke/" + run + ".json");
-                String encoded = java.nio.file.Files.readString(report.toPath());
+                String encoded = new String(java.nio.file.Files.readAllBytes(report.toPath()), java.nio.charset.StandardCharsets.UTF_8);
                 assertTrue(encoded.contains("java.io.IOException"));
                 assertFalse(encoded.contains("token=private"));
                 assertFalse(encoded.contains("private.example"));
