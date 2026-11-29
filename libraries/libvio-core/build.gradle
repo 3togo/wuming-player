@@ -11,7 +11,7 @@ dependencies {
     api project(':libraries:catalog-core')
     implementation libs.gson
     api libs.okhttp
-    implementation 'org.jsoup:jsoup:1.22.1'
+    implementation 'org.jsoup:jsoup:1.24.1'
     testImplementation libs.junit
 }
 tasks.named('check') { dependsOn rootProject.tasks.named('verifyGenericLibraryBoundaries') }
