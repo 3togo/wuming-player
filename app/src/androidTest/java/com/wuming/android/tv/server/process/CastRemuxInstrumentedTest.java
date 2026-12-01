@@ -1,7 +1,5 @@
 package com.wuming.android.tv.server.process;
 
-import android.media.MediaExtractor;
-import android.media.MediaFormat;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import org.junit.Test;
@@ -9,9 +7,7 @@ import org.junit.runner.RunWith;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
-import java.nio.ByteBuffer;
 import java.nio.file.Files;
-import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import fi.iki.elonen.NanoHTTPD;
@@ -28,7 +24,7 @@ public class CastRemuxInstrumentedTest {
         for (int i = 0; i < segments.length; i++) {
             try (var stream = InstrumentationRegistry.getInstrumentation().getContext()
                     .getAssets().open("cast-remux/segment-0" + i + ".ts")) {
-                segments[i] = stream.readAllBytes();
+                segments[i] = com.google.common.io.ByteStreams.toByteArray(stream);
             }
             sizes[i] = segments[i].length;
             expected.write(segments[i]);
@@ -57,11 +53,20 @@ public class CastRemuxInstrumentedTest {
             File output = new File(directory, "fixture.mp4");
             assertTrue("Platform remux rejected generated H.264/AAC", remux(staged, output));
             assertTrue(output.length() > 0);
-            Map<String, Integer> sourceSamples = samples(staged, false);
-            Map<String, Integer> outputSamples = samples(output, true);
+            String run = InstrumentationRegistry.getArguments().getString("smoke_run_id", "");
+            if (run.matches("[A-Za-z0-9._-]{1,160}")) {
+                File artifact = new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(), "smoke/remux-" + run + ".mp4");
+                Files.createDirectories(artifact.getParentFile().toPath());
+                Files.copy(output.toPath(), artifact.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            }
+            // Byte-pinned TS fixture independently counted with ffprobe: 30 AVC and 142 AAC packets.
+            Map<String, Integer> sourceSamples = Map.of("video/avc", 30, "audio/mp4a-latm", 142);
+            Map<String, Integer> outputSamples = CastRemuxFixtureInspector.inspect(output);
             assertEquals(sourceSamples, outputSamples);
             assertEquals(Integer.valueOf(30), outputSamples.get("video/avc"));
             assertTrue(outputSamples.get("audio/mp4a-latm") > 100);
+            CastRemuxPlaybackFixture.verify(output);
+
         } finally {
             server.stop();
             deleteOwnedDirectory(directory);
@@ -78,45 +83,26 @@ public class CastRemuxInstrumentedTest {
         } finally { deleteOwnedDirectory(directory); }
     }
 
-    private static boolean remux(File input, File output) throws Exception {
-        return TsToMp4Remuxer.remuxToMp4(input, output);
+    @Test(timeout = 30000) public void budgetRejectionPreservesInputAndDoesNotPublishSuccess() throws Exception {
+        File directory = newDirectory();
+        try {
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            for (int i = 0; i < 3; i++) {
+                try (var input = InstrumentationRegistry.getInstrumentation().getContext().getAssets().open("cast-remux/segment-0" + i + ".ts")) {
+                    bytes.write(com.google.common.io.ByteStreams.toByteArray(input));
+                }
+            }
+            byte[] original = bytes.toByteArray();
+            File input = new File(directory, "source.ts");
+            Files.write(input.toPath(), original);
+            assertFalse(TsMedia3Remuxer.remux(input, new File(directory, "input-limit.mp4"), 1, 1000000));
+            assertFalse(TsMedia3Remuxer.remux(input, new File(directory, "output-limit.mp4"), original.length, 1));
+            assertArrayEquals(original, Files.readAllBytes(input.toPath()));
+        } finally { deleteOwnedDirectory(directory); }
     }
 
-    private static Map<String, Integer> samples(File file, boolean verifyTimeline) throws Exception {
-        MediaExtractor extractor = new MediaExtractor();
-        try {
-            extractor.setDataSource(file.getAbsolutePath());
-            assertEquals(2, extractor.getTrackCount());
-            Map<String, Integer> counts = new HashMap<>();
-            ByteBuffer buffer = ByteBuffer.allocate(2 * 1024 * 1024);
-            for (int track = 0; track < extractor.getTrackCount(); track++) {
-                MediaFormat format = extractor.getTrackFormat(track);
-                String mime = format.getString(MediaFormat.KEY_MIME);
-                if ("video/avc".equals(mime)) {
-                    assertEquals(160, format.getInteger(MediaFormat.KEY_WIDTH));
-                    assertEquals(96, format.getInteger(MediaFormat.KEY_HEIGHT));
-                }
-                extractor.selectTrack(track);
-                extractor.seekTo(0, MediaExtractor.SEEK_TO_CLOSEST_SYNC);
-                int count = 0;
-                long first = -1, previous = -1;
-                while (extractor.getSampleTrackIndex() >= 0) {
-                    buffer.clear();
-                    assertTrue(extractor.readSampleData(buffer, 0) > 0);
-                    long pts = extractor.getSampleTime();
-                    if (first < 0) first = pts;
-                    if (verifyTimeline) assertTrue("Non-increasing " + mime + " timestamp", pts > previous);
-                    previous = pts;
-                    count++;
-                    if (!extractor.advance()) break;
-                }
-                if (verifyTimeline) assertTrue("Collapsed " + mime + " timeline",
-                        previous - first > 2_800_000 && previous - first < 3_200_000);
-                counts.put(mime, count);
-                extractor.unselectTrack(track);
-            }
-            return counts;
-        } finally { extractor.release(); }
+    private static boolean remux(File input, File output) throws Exception {
+        return TsToMp4Remuxer.remuxToMp4(input, output);
     }
 
     private static File newDirectory() throws Exception {

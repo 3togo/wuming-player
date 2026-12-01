@@ -131,7 +131,7 @@ public class DlnaTransportIntegrationInstrumentedTest {
         connection.setConnectTimeout(2_000);
         connection.setReadTimeout(2_000);
         try (InputStream input = connection.getInputStream()) {
-            return new JSONObject(new String(input.readAllBytes(), StandardCharsets.UTF_8));
+            return new JSONObject(new String(com.google.common.io.ByteStreams.toByteArray(input), StandardCharsets.UTF_8));
         } finally {
             connection.disconnect();
         }

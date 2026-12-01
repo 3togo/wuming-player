@@ -203,7 +203,6 @@ public class SettingFragment extends BaseFragment implements ConfigCallback, Sit
                 LiveConfig.load(config, getCallback());
                 break;
             case 2:
-                DisplaySettings.putWall(0);
                 WallConfig.load(config, getCallback());
                 break;
         }
@@ -306,14 +305,12 @@ public class SettingFragment extends BaseFragment implements ConfigCallback, Sit
     }
 
     private void setWallDefault(View view) {
-        DisplaySettings.putWall(DisplaySettings.getWall() == 4 ? 1 : DisplaySettings.getWall() + 1);
-        DisplaySettings.putWallType(0);
+        WallConfig.get().selectBuiltin(DisplaySettings.getWall() == 4 ? 1 : DisplaySettings.getWall() + 1);
         ConfigEvent.wall();
     }
 
     private void setWallRefresh(View view) {
-        DisplaySettings.putWall(0);
-        WallConfig.get().load(getCallback());
+        WallConfig.get().refresh(getCallback());
     }
 
     private void onWallHistory(View view) {

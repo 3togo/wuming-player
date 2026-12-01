@@ -143,6 +143,10 @@ abstract class BaseConfig {
         requestLoad(requested, callback, true);
     }
 
+    protected final void requestReload(Callback callback) {
+        requestLoad(config, callback, true);
+    }
+
     private void requestLoad(Config requested, Callback callback, boolean explicit) {
         final int id;
         final int previous;
@@ -218,6 +222,10 @@ abstract class BaseConfig {
 
     protected final synchronized boolean acceptsEmbedded(int id, String url) {
         return explicitRequest == 0 && isCurrent(id) && needSync(url);
+    }
+
+    protected final synchronized boolean isExplicitRequest(int id) {
+        return explicitRequest == id;
     }
 
     synchronized boolean commitPrepared(int id, PreparedLoad prepared, boolean save) {

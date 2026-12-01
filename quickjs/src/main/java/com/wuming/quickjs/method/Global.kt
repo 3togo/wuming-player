@@ -107,7 +107,9 @@ open class Global constructor(ctx: QuickJSContext?, private val executor: Execut
 
     @Keep
     @JSMethod
-    open fun getProxy(local: Boolean?): String = getUrl(local!!) + "?do=js"
+    open fun getProxy(local: Boolean?): String = getUrl(local!!) + "?do=js" + proxyParameters
+
+    internal var proxyParameters: String = ""
 
     @Keep
     @JSMethod

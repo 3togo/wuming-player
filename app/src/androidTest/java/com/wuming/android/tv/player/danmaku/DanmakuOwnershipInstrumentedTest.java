@@ -44,7 +44,7 @@ public class DanmakuOwnershipInstrumentedTest {
     @Test public void parserCanReadAfterHttpResponseCloses() throws Exception {
         try (Fixture server = new Fixture(false); Loader loader = new Loader()) {
             loader.load(Danmaku.from(server.url()));
-            assertEquals(Fixture.XML, new String(loader.getDataSource().data().readAllBytes(), StandardCharsets.UTF_8));
+            assertEquals(Fixture.XML, new String(com.google.common.io.ByteStreams.toByteArray(loader.getDataSource().data()), StandardCharsets.UTF_8));
             loader.close();
             assertNull(loader.getDataSource());
         }

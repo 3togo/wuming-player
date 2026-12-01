@@ -53,6 +53,11 @@ open class Spider constructor(private val api: String, private val dex: DexClass
     private val pending: MutableSet<CompletableFuture<*>?> =
         ConcurrentHashMap.newKeySet<CompletableFuture<*>?>()
     private var cat = false
+    private var proxySuffix: String = ""
+
+    fun setProxyParameters(parameters: String) {
+        proxySuffix = parameters
+    }
 
     init {
         this.executor = Executors.newSingleThreadExecutor()
@@ -215,7 +220,7 @@ open class Spider constructor(private val api: String, private val dex: DexClass
 
     private fun createFun() {
         try {
-            global = Global.create(ctx!!, executor)
+            global = Global.create(ctx!!, executor).apply { proxyParameters = proxySuffix }
             val clz: Class<*> = dex.loadClass("com.github.catvod.js.Function")
             clz.getDeclaredConstructor(QuickJSContext::class.java).newInstance(ctx)
         } catch (e: Throwable) {

@@ -24,7 +24,11 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class LeanbackWallpaperPreviewInstrumentedTest {
     @Test fun defaultWallpaperButtonChangesVisibleBackground() {
-        TestActivityLauncher.launch<SettingActivity>(SettingActivity::class.java).use { scenario ->
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        // Keep these tests in their own target-app tasks. The TV firmware can
+        // stop the verification process while AndroidX's for-result host is foregrounded.
+        val intent = Intent(context, SettingActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
+        ActivityScenario.launch<SettingActivity>(intent).use { scenario ->
             scenario.onActivity { activity ->
                 val original = DisplaySettings.getWall()
                 val type = DisplaySettings.getWallType()
@@ -60,9 +64,10 @@ class LeanbackWallpaperPreviewInstrumentedTest {
     @Test fun previewHidesInformationAndClockAfterFullscreenAndRefresh() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         val intent = Intent(context, VideoActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
             .putExtra("key", SiteApi.PUSH).putExtra("id", "http://127.0.0.1:1/preview-test.mp4")
             .putExtra("name", "Preview overlay regression")
-        TestActivityLauncher.launch<VideoActivity>(intent).use { scenario ->
+        ActivityScenario.launch<VideoActivity>(intent).use { scenario ->
             awaitPreview(scenario)
             scenario.onActivity { activity ->
                 val mode = PlayerSettings.getVideoInfo()

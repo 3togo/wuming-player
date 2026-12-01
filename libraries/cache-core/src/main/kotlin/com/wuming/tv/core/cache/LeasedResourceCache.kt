@@ -1,5 +1,7 @@
 package com.wuming.tv.core.cache
 
+import java.util.concurrent.atomic.AtomicBoolean
+
 /** Keeps a bounded idle set and defers disposal until the last active caller releases a resource. */
 class LeasedResourceCache<K : Any, V : Any>(
     private val idleLimit: Int,
@@ -10,17 +12,35 @@ class LeasedResourceCache<K : Any, V : Any>(
         var users = 0
     }
 
+    class Lease<V> internal constructor(val value: V, private val release: () -> Unit) : AutoCloseable {
+        private val closed = AtomicBoolean()
+
+        override fun close() {
+            if (closed.compareAndSet(false, true)) release()
+        }
+    }
+
     private val entries = LinkedHashMap<K, Entry<K, V>>(16, 0.75f, true)
     private var pinned: Entry<K, V>? = null
 
     init { require(idleLimit >= 0) }
 
-    fun <R> use(key: K, create: () -> V, operation: (V, () -> Unit) -> R): R {
+    fun <R> use(key: K, create: () -> V, operation: (V, () -> Unit) -> R): R =
+        useWithRetainer(key, { create() }, operation)
+
+    /** Supplies the creator with a way to retain precisely this generation, including after clear. */
+    fun <R> useWithRetainer(
+        key: K,
+        create: ((Boolean) -> Lease<V>?) -> V,
+        operation: (V, () -> Unit) -> R,
+    ): R {
         val entry = synchronized(this) {
             entries.getOrPut(key) { Entry(key) }.also { it.users++ }
         }
         try {
-            val value = synchronized(entry) { entry.value ?: create().also { entry.value = it } }
+            val value = synchronized(entry) {
+                entry.value ?: create { claim -> retain(entry, claim) }.also { entry.value = it }
+            }
             return operation(value) {
                 synchronized(this) {
                     if (entries[entry.key] === entry) pinned = entry
@@ -29,6 +49,14 @@ class LeasedResourceCache<K : Any, V : Any>(
         } finally {
             release(entry)
         }
+    }
+
+    private fun retain(entry: Entry<K, V>, claim: Boolean): Lease<V>? = synchronized(this) {
+        val value = entry.value ?: return@synchronized null
+        if (entries[entry.key] !== entry && entry.users == 0) return@synchronized null
+        entry.users++
+        if (claim && pinned === entry) pinned = null
+        Lease(value) { release(entry) }
     }
 
     fun <R> useExisting(key: K?, matchesPinned: (K) -> Boolean, operation: (V) -> R): R? {

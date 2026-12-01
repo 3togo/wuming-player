@@ -6,13 +6,20 @@ import com.github.catvod.net.OkHttp
 import com.wuming.android.tv.App
 import com.wuming.tv.core.runtime.python.PythonProvider
 import com.wuming.tv.core.runtime.python.PythonSourceSpec
+import com.wuming.tv.core.source.ScriptProxyRoute
 import com.wuming.tv.core.source.packages.PackageSourceIdentity
 import java.io.File
 import java.util.Base64
 
-class NativePythonSpider(private val key: String, private val api: String) : com.github.catvod.crawler.Spider() {
+class NativePythonSpider @JvmOverloads constructor(
+    private val key: String,
+    private val api: String,
+    private val proxyToken: String? = null,
+) : com.github.catvod.crawler.Spider() {
     private var provider: PythonProvider? = null
     override fun init(context: Context?, extend: String?) {
+        val url = Proxy.getUrl(true) + "?do=py&siteKey=" + java.net.URLEncoder.encode(key, "UTF-8") +
+            proxyToken?.let(ScriptProxyRoute::suffix).orEmpty()
         provider = PythonProvider(
             PythonSourceSpec(key, key, api, extend.orEmpty(), PackageSourceIdentity.original(key)),
             File(App.get().filesDir, "python-providers"), AndroidPythonRuntime::start,
@@ -21,7 +28,7 @@ class NativePythonSpider(private val key: String, private val api: String) : com
                     check(response.isSuccessful) { "Python source HTTP ${response.code}" }
                     response.body.byteStream().use { stream -> readAtMost(stream, 4 * 1024 * 1024) }
                 }
-            }, mapOf("proxyUrl" to (Proxy.getUrl(true) + "?do=py&siteKey=" + java.net.URLEncoder.encode(key, "UTF-8"))),
+            }, mapOf("proxyUrl" to url),
         )
     }
 

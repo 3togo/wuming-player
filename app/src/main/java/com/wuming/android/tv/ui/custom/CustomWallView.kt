@@ -15,10 +15,9 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import com.wuming.android.tv.R
+import com.wuming.android.tv.api.config.WallConfig
 import com.wuming.android.tv.databinding.ViewWallBinding
 import com.wuming.android.tv.event.ConfigEvent
-import com.wuming.android.tv.setting.DisplaySettings
-import com.wuming.android.tv.utils.FileUtil
 import org.greenrobot.eventbus.EventBus
 import org.greenrobot.eventbus.Subscribe
 import org.greenrobot.eventbus.ThreadMode
@@ -36,6 +35,7 @@ open class CustomWallView(
     private var video: PlayerView? = null
     private var player: ExoPlayer? = null
     private var cache: Drawable? = null
+    private var wallpaper: WallConfig.Wallpaper? = null
     private var initialized = false
     private var suspended = false
 
@@ -88,20 +88,23 @@ open class CustomWallView(
         drawable?.recycle()
         drawable = null
         cache = null
+        wallpaper?.close()
+        wallpaper = null
     }
 
     private fun load() {
-        val wall = DisplaySettings.getWall()
-        val file = FileUtil.getWall(wall)
-        cache = Drawable.createFromPath(FileUtil.getWallCache().absolutePath)
-        if (DisplaySettings.getWallType() == 0 && wall != 0) {
-            loadRes(wall)
-        } else if (DisplaySettings.getWallType() == 2) {
-            loadVideo(file)
-        } else if (DisplaySettings.getWallType() == 1) {
-            loadGif(file)
-        } else {
-            loadImage()
+        val selection = WallConfig.get().acquireWallpaper()
+        wallpaper = selection
+        val source = selection.source
+        if (source == null) {
+            loadRes(selection.builtin)
+            return
+        }
+        cache = selection.preview?.let { Drawable.createFromPath(it.absolutePath) }
+        when (selection.type) {
+            2 -> loadVideo(source)
+            1 -> loadGif(source)
+            else -> loadImage()
         }
     }
 
@@ -111,6 +114,7 @@ open class CustomWallView(
             2 -> binding!!.image.setImageResource(R.drawable.wallpaper_2)
             3 -> binding!!.image.setImageResource(R.drawable.wallpaper_3)
             4 -> binding!!.image.setImageResource(R.drawable.wallpaper_4)
+            else -> binding!!.image.setImageResource(R.drawable.wallpaper_1)
         }
     }
 
@@ -128,9 +132,9 @@ open class CustomWallView(
     }
 
     private fun loadGif(file: File) {
-        binding!!.image.setImageDrawable(cache)
         drawable = gif(file)
-        binding!!.image.setImageDrawable(drawable)
+        if (drawable != null) binding!!.image.setImageDrawable(drawable)
+        else loadImage()
     }
 
     private fun loadImage() {
@@ -163,7 +167,7 @@ open class CustomWallView(
 
     override fun onStart(owner: LifecycleOwner) {
         if (!initialized) return
-        if (suspended || DisplaySettings.getWallType() == 2 && player == null) {
+        if (suspended || wallpaper?.type == 2 && player == null) {
             suspended = false
             refresh()
         }
@@ -212,5 +216,7 @@ open class CustomWallView(
             binding = null
         }
         cache = null
+        wallpaper?.close()
+        wallpaper = null
     }
 }

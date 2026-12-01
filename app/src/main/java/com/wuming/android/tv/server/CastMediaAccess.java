@@ -2,7 +2,9 @@ package com.wuming.android.tv.server;
 
 import android.net.Uri;
 
+import com.wuming.android.tv.App;
 import com.wuming.android.tv.ProductCore;
+import com.wuming.android.tv.api.loader.BaseLoader;
 import com.wuming.android.tv.utils.Hex;
 
 import java.nio.charset.StandardCharsets;
@@ -15,6 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
 
 public final class CastMediaAccess {
 
@@ -40,7 +43,7 @@ public final class CastMediaAccess {
         // another /cast token obscures the media path from stricter renderers.
         if (path.startsWith("/cast-relay/")) return url;
         long now = System.currentTimeMillis();
-        return uri.buildUpon().encodedPath(registerAuthorization(path, now)).build().toString();
+        return uri.buildUpon().encodedPath(registerAuthorization(path, now, retainScript(url))).build().toString();
     }
 
     /**
@@ -83,7 +86,7 @@ public final class CastMediaAccess {
         long now = System.currentTimeMillis();
         cleanupExpired(now);
         String token = registerRelay(new Relay(
-                url, headers, now + TOKEN_LIFETIME_MS));
+                url, headers, now + TOKEN_LIFETIME_MS, retainScript(url)));
         lastAccessAt = now;
         return Server.get().getAddress() + "/cast-relay/" + token + streamSuffix(url, assumeHls);
     }
@@ -99,7 +102,7 @@ public final class CastMediaAccess {
         long now = System.currentTimeMillis();
         if (now >= authorization.expiresAt
                 || !path.equals("/cast/" + token + authorization.targetPath)) {
-            authorizations.remove(token);
+            if (authorizations.remove(token, authorization)) releaseScript(authorization.script);
             return null;
         }
         lastAccessAt = now;
@@ -107,16 +110,22 @@ public final class CastMediaAccess {
     }
 
     public static synchronized void clear() {
+        authorizations.values().forEach(authorization -> releaseScript(authorization.script));
+        relays.values().forEach(relay -> releaseScript(relay.script));
         authorizations.clear();
         relays.clear();
         lastAccessAt = 0L;
     }
 
     static synchronized String registerAuthorization(String targetPath, long now) {
+        return registerAuthorization(targetPath, now, null);
+    }
+
+    private static String registerAuthorization(String targetPath, long now, ScriptLease script) {
         cleanupExpired(now);
         String token = randomToken();
         authorizations.put(token,
-                new Authorization(targetPath, now + TOKEN_LIFETIME_MS));
+                new Authorization(targetPath, now + TOKEN_LIFETIME_MS, script));
         lastAccessAt = now;
         return "/cast/" + token + targetPath;
     }
@@ -131,7 +140,7 @@ public final class CastMediaAccess {
         Relay relay = token == null ? null : relays.get(token);
         if (relay == null) return null;
         if (System.currentTimeMillis() >= relay.expiresAt()) {
-            relays.remove(token);
+            if (relays.remove(token, relay)) releaseScript(relay.script);
             return null;
         }
         lastAccessAt = System.currentTimeMillis();
@@ -172,8 +181,23 @@ public final class CastMediaAccess {
     }
 
     private static void cleanupExpired(long now) {
-        authorizations.entrySet().removeIf(entry -> now >= entry.getValue().expiresAt);
-        relays.entrySet().removeIf(entry -> now >= entry.getValue().expiresAt());
+        authorizations.forEach((token, authorization) -> {
+            if (now >= authorization.expiresAt && authorizations.remove(token, authorization)) {
+                releaseScript(authorization.script);
+            }
+        });
+        relays.forEach((token, relay) -> {
+            if (now >= relay.expiresAt() && relays.remove(token, relay)) releaseScript(relay.script);
+        });
+    }
+
+    private static ScriptLease retainScript(String url) {
+        AutoCloseable lease = BaseLoader.retainScriptPlayback(url);
+        return lease == null ? null : new ScriptLease(lease);
+    }
+
+    private static void releaseScript(ScriptLease lease) {
+        if (lease != null) lease.run();
     }
 
     private static String authorizationToken(String path) {
@@ -256,15 +280,21 @@ public final class CastMediaAccess {
         private final String url;
         private final Map<String, String> headers;
         private final long expiresAt;
+        private final ScriptLease script;
         private final com.wuming.tv.core.playback.PlaybackTransportPlan playbackPlan;
         private final LinkedHashMap<String, Boolean> allowedChildren =
                 new LinkedHashMap<>(16, 0.75f, true);
 
         Relay(String url, Map<String, String> headers, long expiresAt) {
+            this(url, headers, expiresAt, null);
+        }
+
+        private Relay(String url, Map<String, String> headers, long expiresAt, ScriptLease script) {
             this.url = url;
             this.playbackPlan = com.wuming.tv.core.playback.PlaybackTransportPlan.parse(url, null, headers);
             this.headers = copyHeaders(playbackPlan.networkHeaders());
             this.expiresAt = expiresAt;
+            this.script = script;
         }
 
         public com.wuming.tv.core.playback.PlaybackTransportPlan playbackPlan() {
@@ -305,10 +335,34 @@ public final class CastMediaAccess {
     private static final class Authorization {
         private final String targetPath;
         private final long expiresAt;
+        private final ScriptLease script;
 
-        private Authorization(String targetPath, long expiresAt) {
+        private Authorization(String targetPath, long expiresAt, ScriptLease script) {
             this.targetPath = targetPath;
             this.expiresAt = expiresAt;
+            this.script = script;
+        }
+    }
+
+    private static final class ScriptLease implements Runnable {
+        private final AtomicReference<AutoCloseable> lease;
+
+        ScriptLease(AutoCloseable lease) {
+            this.lease = new AtomicReference<>(lease);
+            // An abandoned cast may never make another request or call clear().
+            App.post(this, TOKEN_LIFETIME_MS);
+        }
+
+        @Override
+        public void run() {
+            AutoCloseable owner = lease.getAndSet(null);
+            if (owner == null) return;
+            App.removeCallbacks(this);
+            try {
+                owner.close();
+            } catch (Exception error) {
+                com.wuming.android.tv.utils.AppLog.e("CastMediaAccess", error);
+            }
         }
     }
 }

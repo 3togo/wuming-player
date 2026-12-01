@@ -2513,6 +2513,30 @@
       "publisherPomSha256": "cb7cf1852c24e013ba093e3f69d3d062de27cb60eef97d97e69d0e02ab3dc61f"
     },
     {
+      "coordinate": "androidx.media3:media3-muxer:1.10.1",
+      "scopes": [
+        ":app:leanbackArm64_v8aReleaseRuntimeClasspath",
+        ":app:leanbackArmeabi_v7aReleaseRuntimeClasspath",
+        ":app:mobileArm64_v8aReleaseRuntimeClasspath"
+      ],
+      "publisherLicenses": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt",
+          "distribution": "repo"
+        }
+      ],
+      "selectedLicense": "Apache-2.0",
+      "cachedArtifactVariants": [
+        {
+          "file": "media3-muxer-1.10.1.aar",
+          "sha256": "a1b91bfd26d8eeaa1db23f01abaed4ab3565bfa34e4466f34f79e0166d1961c2"
+        }
+      ],
+      "notices": [],
+      "publisherPomSha256": "baef533509b8fc83c562bb2caf27d613324f8a05e572f2230bfd99f41f83bb4f"
+    },
+    {
       "coordinate": "androidx.media3:media3-session:1.10.1",
       "scopes": [
         ":app:leanbackArm64_v8aReleaseRuntimeClasspath",
