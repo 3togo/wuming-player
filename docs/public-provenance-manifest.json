@@ -533,7 +533,7 @@
   "supportingArtifacts": [
     {
       "path": "app/build.gradle",
-      "sha256": "f087153893efaeb623ed0fb8d87297aeaabd3caecf7a82325629d035ced952cf"
+      "sha256": "267d0fbb62fa82ad7075ea1d268900dc6e1e80ff697f3a145a90172408e21275"
     },
     {
       "path": "app/src/androidTest/assets/cast-remux/README.md",
@@ -1165,7 +1165,7 @@
     },
     {
       "path": "docs/public-maven-inventory.json",
-      "sha256": "aae64dee998e00c2e39e6223993da519b3c66d81c0118ad73be757d98aac82ad"
+      "sha256": "52dc2ef84e6b5c2ef82da18d606aa9942fe7f968aff777081c357e51e82e3945"
     },
     {
       "path": "docs/public-native-dependency-inventory.json",
@@ -1185,7 +1185,7 @@
     },
     {
       "path": "gradle/libs.versions.toml",
-      "sha256": "bc778f57e309b8ebb1ba060bf217cec92c03c717955895c932aaaf941fccbaa2"
+      "sha256": "9d2dc8bcc5200d5f99d48ba42a45cd0ccc09af98ae3fb6f212ddba6df3fb1f41"
     },
     {
       "path": "gradle/public-provenance.gradle",
@@ -3134,6 +3134,14 @@
     {
       "path": "third_party/package-assets/third-party/maven/org.aomedia.avif.android__avif__1.1.1.14d8e3c4/UPSTREAM-LICENSE.txt",
       "sha256": "165abf92cc04b39e80d29cadea7a6a7e8fddf59407d4ad2616507a7ebe8216f9"
+    },
+    {
+      "path": "third_party/package-assets/third-party/maven/androidx.media3__media3-muxer__1.10.1/publisher.pom",
+      "sha256": "baef533509b8fc83c562bb2caf27d613324f8a05e572f2230bfd99f41f83bb4f"
+    },
+    {
+      "path": "third_party/package-assets/third-party/maven/androidx.media3__media3-muxer__1.11.1/publisher.pom",
+      "sha256": "f10b2937ce651477e8e594d7c15eeb3ffdeea0fba6d0f11eae45da30ea9ad6e1"
     }
   ]
 }

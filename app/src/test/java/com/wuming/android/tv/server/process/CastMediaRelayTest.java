@@ -1,11 +1,12 @@
 package com.wuming.android.tv.server.process;
 
 import android.media.MediaCodec;
-import android.media.MediaExtractor;
+import androidx.media3.common.C;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
 
 import org.junit.Test;
 
@@ -58,19 +59,24 @@ public class CastMediaRelayTest {
     }
 
     @Test
-    public void translatesExtractorFlagsForMediaMuxer() {
-        assertEquals(MediaCodec.BUFFER_FLAG_KEY_FRAME,
-                TsToMp4Remuxer.muxerSampleFlags(MediaExtractor.SAMPLE_FLAG_SYNC));
-        assertEquals(MediaCodec.BUFFER_FLAG_PARTIAL_FRAME,
-                TsToMp4Remuxer.muxerSampleFlags(MediaExtractor.SAMPLE_FLAG_PARTIAL_FRAME));
-        assertEquals(MediaCodec.BUFFER_FLAG_KEY_FRAME | MediaCodec.BUFFER_FLAG_PARTIAL_FRAME,
-                TsToMp4Remuxer.muxerSampleFlags(MediaExtractor.SAMPLE_FLAG_SYNC
-                        | MediaExtractor.SAMPLE_FLAG_PARTIAL_FRAME));
+    public void remuxKeepsAudioAndVideoOnTheOriginalTimestampClock() {
+        var clock = TsMedia3Remuxer.newTimestampAdjuster();
+        assertEquals(1_421_333L, clock.adjustTsTimestamp(127_920L));
+        assertEquals(1_400_000L, clock.adjustTsTimestamp(126_000L));
     }
 
-    @Test(expected = IllegalArgumentException.class)
+    @Test
+    public void translatesExtractorFlagsForMediaMuxer() {
+        assertEquals(MediaCodec.BUFFER_FLAG_KEY_FRAME, TsMedia3Remuxer.muxerFlags(C.BUFFER_FLAG_KEY_FRAME, false));
+        // Media3 emits complete access units; extractor EOS must not become a muxer codec-config flag.
+        assertEquals(0, TsMedia3Remuxer.muxerFlags(C.BUFFER_FLAG_END_OF_STREAM, false));
+        assertEquals(0, TsMedia3Remuxer.muxerFlags(0, false));
+    }
+
+    @Test
     public void refusesEncryptedSamplesDuringRemux() {
-        TsToMp4Remuxer.muxerSampleFlags(MediaExtractor.SAMPLE_FLAG_ENCRYPTED);
+        assertThrows(IllegalArgumentException.class, () -> TsMedia3Remuxer.muxerFlags(C.BUFFER_FLAG_ENCRYPTED, false));
+        assertThrows(IllegalArgumentException.class, () -> TsMedia3Remuxer.muxerFlags(0, true));
     }
 
     @Test

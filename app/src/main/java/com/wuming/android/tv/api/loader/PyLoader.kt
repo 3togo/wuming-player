@@ -13,8 +13,8 @@ open class PyLoader {
     open fun setRecent(recent: String?) = spiders.setRecent(recent)
 
     open fun getSpider(key: String, api: String, ext: String): Spider =
-        spiders.reference(key, JarLoader.spiderKey("", key, api, ext)) {
-            NativePythonSpider(key, api).apply {
+        spiders.reference(key, JarLoader.spiderKey("", key, api, ext)) { token ->
+            NativePythonSpider(key, api, token).apply {
                 siteKey = com.wuming.tv.core.source.packages.PackageSourceIdentity.original(key)
                 init(App.get(), ext)
             }
@@ -26,4 +26,9 @@ open class PyLoader {
     @Throws(Exception::class)
     fun playbackProxy(params: MutableMap<String, String>, site: String): Array<Any?>? =
         spiders.proxy(params, site)
+
+    fun claim(token: String): AutoCloseable? = spiders.claim(token)
+
+    fun proxyRoute(token: String, params: MutableMap<String, String>): Array<Any?>? =
+        spiders.proxyRoute(token, params)
 }

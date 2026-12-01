@@ -244,7 +244,6 @@ public class SettingActivity extends BaseActivity implements ConfigCallback, Sit
                 LiveConfig.load(config, getCallback());
                 break;
             case 2:
-                DisplaySettings.putWall(0);
                 WallConfig.load(config, getCallback());
                 break;
         }
@@ -353,22 +352,19 @@ public class SettingActivity extends BaseActivity implements ConfigCallback, Sit
         }
         new TvAlertDialogBuilder(this).setTitle(R.string.setting_builtin_wallpapers)
                 .setSingleChoiceItems(wallpapers, DisplaySettings.getWall() - 1, (dialog, which) -> {
-                    DisplaySettings.putWall(which + 1);
-                    DisplaySettings.putWallType(0);
+                    WallConfig.get().selectBuiltin(which + 1);
                     ConfigEvent.wall();
                     dialog.dismiss();
                 }).show();
     }
 
     private void setWallDefault(View view) {
-        DisplaySettings.putWall(DisplaySettings.getWall() == 4 ? 1 : DisplaySettings.getWall() + 1);
-        DisplaySettings.putWallType(0);
+        WallConfig.get().selectBuiltin(DisplaySettings.getWall() == 4 ? 1 : DisplaySettings.getWall() + 1);
         ConfigEvent.wall();
     }
 
     private void setWallRefresh(View view) {
-        DisplaySettings.putWall(0);
-        WallConfig.get().load(getCallback());
+        WallConfig.get().refresh(getCallback());
     }
 
     private void onWallHistory(View view) {

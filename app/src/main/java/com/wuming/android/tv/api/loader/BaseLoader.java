@@ -10,6 +10,7 @@ import com.wuming.android.tv.bean.Live;
 import com.wuming.android.tv.bean.Site;
 import com.wuming.android.tv.cloud.opendrive.OpenDriveSpider;
 import com.wuming.android.tv.player.extractor.YoutubeSpider;
+import com.wuming.tv.core.source.ScriptProxyRoute;
 import com.github.catvod.crawler.Spider;
 import com.github.catvod.crawler.SpiderNull;
 
@@ -194,6 +195,16 @@ public class BaseLoader {
     }
 
     public Object[] proxy(Map<String, String> params) throws Exception {
+        String owner = params.get(ScriptProxyRoute.PARAMETER);
+        if (owner != null) {
+            Map<String, String> providerParams = new HashMap<>(params);
+            providerParams.remove(ScriptProxyRoute.PARAMETER);
+            return switch (params.getOrDefault("do", "")) {
+                case "js" -> jsLoader.proxyRoute(owner, providerParams);
+                case "py" -> pyLoader.proxyRoute(owner, providerParams);
+                default -> null;
+            };
+        }
         String siteKey = params.get("siteKey");
         if (siteKey != null) {
             Object[] playback = switch (params.getOrDefault("do", "")) {
@@ -219,6 +230,14 @@ public class BaseLoader {
             if (result != null) return result;
         }
         return ProviderClient.get().proxy(params);
+    }
+
+    public static AutoCloseable retainScriptPlayback(String url) {
+        ScriptProxyRoute.Address route = ScriptProxyRoute.fromUrl(url);
+        if (route == null) return null;
+        BaseLoader loader = get();
+        return "js".equals(route.getEngine()) ? loader.jsLoader.claim(route.getToken())
+                : loader.pyLoader.claim(route.getToken());
     }
 
     public void parseJar(String jar, boolean recent) {

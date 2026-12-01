@@ -16,13 +16,25 @@ import com.wuming.android.tv.utils.FileUtil
 import com.wuming.android.tv.utils.ResUtil
 import com.wuming.android.tv.utils.UrlUtil
 import com.github.catvod.utils.Path
+import com.wuming.tv.core.cache.VersionedFilePair
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.FileOutputStream
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 
 internal class WallConfig : BaseConfig() {
+    data class Wallpaper(
+        val builtin: Int,
+        val type: Int,
+        val source: File?,
+        val preview: File?,
+        private val snapshot: VersionedFilePair.Snapshot? = null,
+    ) : AutoCloseable {
+        override fun close() { snapshot?.close() }
+    }
+
+    private val files by lazy { VersionedFilePair(Path.files("wallpapers").toPath()) }
+    private var builtinChoice = 0L
+    private var choiceWhenRequested = 0L
 
     @Volatile
     private var wallSync = false
@@ -51,10 +63,8 @@ internal class WallConfig : BaseConfig() {
     }
 
     override fun prepare(config: Config, request: Int): PreparedLoad {
-        val target = FileUtil.getWall(0)
-        val snapshot = FileUtil.getWallCache()
-        val staging = Files.createTempDirectory(target.parentFile!!.toPath(), ".wallpaper-").toFile()
-        val staged = File(staging, "source")
+        val staging = files.stage()
+        val staged = staging.source.toFile()
         try {
             checkUrl(config.url, staged, requestTag(request))
             val type = when {
@@ -62,20 +72,51 @@ internal class WallConfig : BaseConfig() {
                 isVideo(staged) -> 2
                 else -> 0
             }
-            val picture = File(staging, "snapshot.jpg")
+            val picture = staging.preview.toFile()
             writeSnapshot(staged, picture)
             return PreparedLoad(config, {
-                Files.move(staged.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
-                Files.move(picture.toPath(), snapshot.toPath(), StandardCopyOption.REPLACE_EXISTING)
-                DisplaySettings.putWallType(type)
+                files.publish(staging, type)
+                if (isExplicitRequest(request) && choiceWhenRequested == builtinChoice) DisplaySettings.putWall(0)
                 wallSync = false
             }, {
-                staging.deleteRecursively()
+                staging.directory.toFile().deleteRecursively()
             })
         } catch (failure: Throwable) {
-            staging.deleteRecursively()
+            staging.directory.toFile().deleteRecursively()
             throw failure
         }
+    }
+
+    @Synchronized
+    fun acquireWallpaper(): Wallpaper {
+        val builtin = DisplaySettings.getWall()
+        if (builtin != 0) return Wallpaper(builtin, 0, null, null)
+        val snapshot = files.open()
+        if (snapshot == null) {
+            // Existing installations can render their saved pair before the first refresh.
+            return Wallpaper(0, DisplaySettings.getWallType(), FileUtil.getWall(0), FileUtil.getWallCache())
+        }
+        return Wallpaper(0, snapshot.type, snapshot.files.source.toFile(), snapshot.files.preview.toFile(), snapshot)
+    }
+
+    @Synchronized
+    fun selectBuiltin(index: Int) {
+        require(index in 1..4)
+        builtinChoice++
+        DisplaySettings.putWall(index)
+    }
+
+    @Synchronized
+    fun refresh(callback: Callback) {
+        // Let the worker resolve persisted configuration when the activity has not loaded it yet.
+        choiceWhenRequested = builtinChoice
+        requestReload(callback)
+    }
+
+    @Synchronized
+    private fun select(config: Config, callback: Callback) {
+        choiceWhenRequested = builtinChoice
+        requestLoad(config, callback)
     }
 
     @Synchronized
@@ -153,7 +194,7 @@ internal class WallConfig : BaseConfig() {
 
         @JvmStatic
         fun load(config: Config, callback: Callback) {
-            get().requestLoad(config, callback)
+            get().select(config, callback)
         }
     }
 }

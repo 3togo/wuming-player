@@ -93,7 +93,7 @@ public class RecoveryExportInstrumentedTest {
             try (ZipInputStream zip = new ZipInputStream(Files.newInputStream(archive.toPath()))) {
                 for (java.util.zip.ZipEntry entry; (entry = zip.getNextEntry()) != null;) {
                     assertTrue(before.containsKey(entry.getName()));
-                    byte[] bytes = zip.readAllBytes();
+                    byte[] bytes = com.google.common.io.ByteStreams.toByteArray(zip);
                     exported.put(entry.getName(), bytes);
                     assertArrayEquals(before.get(entry.getName()), bytes);
                     Files.write(new File(restored, entry.getName()).toPath(), bytes);

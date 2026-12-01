@@ -13,6 +13,7 @@ import androidx.media3.ui.danmaku.DanmakuConfig
 import com.wuming.android.tv.App
 import com.wuming.android.tv.Constant
 import com.wuming.android.tv.R
+import com.wuming.android.tv.api.loader.BaseLoader
 import com.wuming.android.tv.bean.Danmaku
 import com.wuming.android.tv.bean.BeanUtils
 import com.wuming.android.tv.bean.Result
@@ -69,6 +70,7 @@ open class PlayerManager constructor(
     @Volatile private var initTrack = false
     @Volatile private var retry = 0
     private var cloudCopyUsage: AutoCloseable? = null
+    private var scriptProxyUsage: AutoCloseable? = null
     private val tasks = UiTaskScope()
     private val relayAssistance = com.wuming.android.tv.player.relay.DesktopRelayAssistance(
         object : com.wuming.android.tv.player.relay.DesktopRelayAssistance.Host {
@@ -241,6 +243,12 @@ open class PlayerManager constructor(
         }
     }
 
+    private fun releaseScriptProxy() {
+        val usage = scriptProxyUsage
+        scriptProxyUsage = null
+        usage?.close()
+    }
+
     fun release() {
         relayAssistance.close()
         cancelPendingPlaybackWork()
@@ -256,6 +264,7 @@ open class PlayerManager constructor(
             player = null
         }
         releaseCloudCopy()
+        releaseScriptProxy()
         spec = null
         videoSize = null
     }
@@ -344,6 +353,7 @@ open class PlayerManager constructor(
         player?.stop()
         stopParse()
         releaseCloudCopy()
+        releaseScriptProxy()
     }
 
     fun setRepeatOne(repeat: Boolean) {
@@ -450,7 +460,17 @@ open class PlayerManager constructor(
         // reports a false timeout even after tracks and the first frame have arrived.
         App.post(runnable, timeout)
         val request = generation
-        engine.start(spec.checkUa())
+        val previousProxy = scriptProxyUsage
+        val nextProxy = BaseLoader.retainScriptPlayback(spec.getUrl())
+        scriptProxyUsage = nextProxy
+        try {
+            engine.start(spec.checkUa())
+        } catch (failure: Throwable) {
+            if (request == generation) releaseScriptProxy()
+            throw failure
+        } finally {
+            previousProxy?.close()
+        }
         relayAssistance.stateChanged()
         if (request != generation) return
         callbackRef.get()?.onPrepare()

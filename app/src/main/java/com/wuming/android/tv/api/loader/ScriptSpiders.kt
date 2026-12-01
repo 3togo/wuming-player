@@ -5,14 +5,21 @@ import com.github.catvod.crawler.SpiderNull
 import com.wuming.android.tv.utils.AppLog
 import com.wuming.tv.core.cache.LeasedResourceCache
 import com.wuming.tv.core.cache.MemoryBudget
+import java.io.FilterInputStream
+import java.io.InputStream
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 
 /** Keeps the CatVod ABI at the edge while the runtime owner leases each initialized instance. */
 internal class ScriptSpiders {
     private data class Key(val site: String, val original: String, val identity: String)
+    private data class Runtime(val token: String, val spider: Spider)
 
-    private val cache = LeasedResourceCache<Key, Spider>(MemoryBudget.current().scale(4, 8, 16)) { spider ->
-        runCatching { spider.destroy() }.onFailure { AppLog.e("ScriptSpiders", it) }
+    private val routes = ConcurrentHashMap<String, (Boolean) -> LeasedResourceCache.Lease<Runtime>?>()
+    private val cache = LeasedResourceCache<Key, Runtime>(MemoryBudget.current().scale(4, 8, 16)) { runtime ->
+        routes.remove(runtime.token)
+        runCatching { runtime.spider.destroy() }.onFailure { AppLog.e("ScriptSpiders", it) }
     }
 
     private val playbackRequest = AtomicLong()
@@ -36,17 +43,45 @@ internal class ScriptSpiders {
     fun proxy(parameters: MutableMap<String, String>, explicitSite: String? = null): Array<Any?>? =
         cache.useExisting(recentKey.takeIf { explicitSite == null }, {
             explicitSite == null || explicitSite == it.site || explicitSite == it.original
-        }) { it.proxy(parameters) }
+        }) { it.spider.proxy(parameters) }
 
-    fun reference(site: String, identity: String, create: () -> Spider): Spider {
+    fun claim(token: String): AutoCloseable? = routes[token]?.invoke(true)
+
+    fun proxyRoute(token: String, parameters: MutableMap<String, String>): Array<Any?>? {
+        val lease = routes[token]?.invoke(false) ?: return null
+        var streamOwnsLease = false
+        try {
+            val response = lease.value.spider.proxy(parameters)
+            val stream = response?.getOrNull(2) as? InputStream
+            if (stream != null) {
+                response[2] = object : FilterInputStream(stream) {
+                    override fun close() {
+                        try { super.close() } finally { lease.close() }
+                    }
+                }
+                streamOwnsLease = true
+            }
+            return response
+        } finally {
+            if (!streamOwnsLease) lease.close()
+        }
+    }
+
+    fun reference(site: String, identity: String, create: (String) -> Spider): Spider {
         val key = Key(site, com.wuming.tv.core.source.packages.PackageSourceIdentity.original(site), identity)
+        val createRuntime: ((Boolean) -> LeasedResourceCache.Lease<Runtime>?) -> Runtime = { retain ->
+            val token = UUID.randomUUID().toString()
+            val runtime = Runtime(token, initialize { create(token) })
+            routes[token] = retain
+            runtime
+        }
         return object : Spider() {
             init { siteKey = key.original }
 
             private fun <R> call(operation: (Spider) -> R): R = try {
-                cache.use(key, { initialize(create) }) { spider, _ ->
+                cache.useWithRetainer(key, createRuntime) { runtime, _ ->
                     if (recent == site) recentKey = key
-                    operation(spider)
+                    operation(runtime.spider)
                 }
             } catch (_: InitializationFailure) {
                 operation(SpiderNull())
@@ -55,9 +90,9 @@ internal class ScriptSpiders {
             private fun playback(operation: (Spider) -> String?): String? {
                 val request = playbackRequest.incrementAndGet()
                 return try {
-                    cache.use(key, { initialize(create) }) { spider, keep ->
+                    cache.useWithRetainer(key, createRuntime) { runtime, keep ->
                         if (recent == site) recentKey = key
-                        operation(spider).also {
+                        operation(runtime.spider).also {
                             if (!it.isNullOrBlank() && playbackRequest.get() == request) keep()
                         }
                     }
