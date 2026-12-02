@@ -1165,7 +1165,7 @@
     },
     {
       "path": "docs/public-maven-inventory.json",
-      "sha256": "52dc2ef84e6b5c2ef82da18d606aa9942fe7f968aff777081c357e51e82e3945"
+      "sha256": "fee4231f9ecad6e54e9ec0e1403242eafe845077970aac32764b8515351fb061"
     },
     {
       "path": "docs/public-native-dependency-inventory.json",
@@ -1185,7 +1185,7 @@
     },
     {
       "path": "gradle/libs.versions.toml",
-      "sha256": "9d2dc8bcc5200d5f99d48ba42a45cd0ccc09af98ae3fb6f212ddba6df3fb1f41"
+      "sha256": "9c5c71487371dc58d1f195dfc426a9b7d040fc9379a92f4b39af4fc217d4473c"
     },
     {
       "path": "gradle/public-provenance.gradle",
@@ -1221,7 +1221,7 @@
     },
     {
       "path": "libraries/catalog-core/build.gradle",
-      "sha256": "b2d4339e2d8b58e4f718d41011903637a302550b940d95d0354e7025cea496d9"
+      "sha256": "f676993c21bd7ce3fd6ce65992ab91f253b792fcd710c9f5b230496bd3a1b32f"
     },
     {
       "path": "libraries/cloud-core/build.gradle",
@@ -2925,7 +2925,7 @@
     },
     {
       "path": "libraries/libvio-core/build.gradle",
-      "sha256": "04b5fa3469da9d96c7515377f6e0ced85b1a45dfc26891d4cdf876de13927d57"
+      "sha256": "a5daa695f249682033c0d9453c2942e6b78b44498cbac21cbd836781dd8644d7"
     },
     {
       "path": "app/src/main/res/drawable/ic_setting_update.xml",
@@ -2937,7 +2937,7 @@
     },
     {
       "path": "libraries/hongguo-core/build.gradle",
-      "sha256": "977c02f9c08b994cb4dd3fc007ddf3a7ed86d068a3c278f352ead325f10921dd"
+      "sha256": "802efa1c092cfa6354ae0b77127583f8c1cd6d3f365a855d3ebee0f7c8b62183"
     },
     {
       "path": "desktop/src/main/resources/third-party/jna/Apache-2.0.txt",
@@ -3142,6 +3142,30 @@
     {
       "path": "third_party/package-assets/third-party/maven/androidx.media3__media3-muxer__1.11.1/publisher.pom",
       "sha256": "f10b2937ce651477e8e594d7c15eeb3ffdeea0fba6d0f11eae45da30ea9ad6e1"
+    },
+    {
+      "path": "third_party/package-assets/third-party/maven/com.google.code.gson__gson__2.15.0/publisher.pom",
+      "sha256": "426bc968a4e521865a58dd17a60389fed6195a1c357e3eb8bcb7cae31387bcae"
+    },
+    {
+      "path": "third_party/package-assets/third-party/maven/androidx.palette__palette__1.1.0/palette-1.1.0.aar__META-INF__androidx__palette__palette__LICENSE.txt",
+      "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+    },
+    {
+      "path": "third_party/package-assets/third-party/maven/androidx.palette__palette__1.1.0/publisher.pom",
+      "sha256": "4d21530d0c29eea3993b3dc234e9f55925fa91181ec78ae835b92b578bad99d1"
+    },
+    {
+      "path": "third_party/package-assets/third-party/maven/org.jsoup__jsoup__1.24.1/publisher.pom",
+      "sha256": "387f01e1aae255a30fecae1b8377ec58a9e3bdc60008bfe934137101a4c95225"
+    },
+    {
+      "path": "third_party/package-assets/third-party/maven/org.jsoup__jsoup__1.24.1/jsoup-1.24.1.jar__META-INF__jsoup__LICENSE",
+      "sha256": "f5d724c5818010c61bff2e177f5b6452434bc054807522bf241940bca8b1d6b1"
+    },
+    {
+      "path": "third_party/package-assets/third-party/maven/com.google.errorprone__error_prone_annotations__2.50.0/publisher.pom",
+      "sha256": "71a0680d277324bab46bec4b00f6f111c1b794a931d0d8cda79bcb9246982f92"
     }
   ]
 }

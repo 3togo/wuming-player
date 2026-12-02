@@ -3170,6 +3170,35 @@
       "publisherPomSha256": "85c5599135a789cfd5f99656f9e8240c9a727f72b2caaab60943aa32bb842771"
     },
     {
+      "coordinate": "androidx.palette:palette:1.1.0",
+      "scopes": [
+        ":app:leanbackArm64_v8aReleaseRuntimeClasspath",
+        ":app:leanbackArmeabi_v7aReleaseRuntimeClasspath",
+        ":app:mobileArm64_v8aReleaseRuntimeClasspath"
+      ],
+      "publisherLicenses": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt",
+          "distribution": "repo"
+        }
+      ],
+      "selectedLicense": "Apache-2.0",
+      "cachedArtifactVariants": [
+        {
+          "file": "palette-1.1.0.aar",
+          "sha256": "32d84b5c82902ce051e14fc2870686548414260a46fab3642bca68a97e8b19ec"
+        }
+      ],
+      "notices": [
+        {
+          "file": "third_party/package-assets/third-party/maven/androidx.palette__palette__1.1.0/palette-1.1.0.aar__META-INF__androidx__palette__palette__LICENSE.txt",
+          "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+        }
+      ],
+      "publisherPomSha256": "4d21530d0c29eea3993b3dc234e9f55925fa91181ec78ae835b92b578bad99d1"
+    },
+    {
       "coordinate": "androidx.preference:preference:1.2.1",
       "scopes": [
         ":app:leanbackArm64_v8aReleaseRuntimeClasspath",
@@ -4821,6 +4850,35 @@
       "publisherPomSha256": "3aa06aa7c0f9af092961a42d09578e4324be146348a0ee6ed47857f7c2677b76"
     },
     {
+      "coordinate": "com.google.code.gson:gson:2.15.0",
+      "scopes": [
+        ":app:leanbackArm64_v8aReleaseRuntimeClasspath",
+        ":app:leanbackArmeabi_v7aReleaseRuntimeClasspath",
+        ":app:mobileArm64_v8aReleaseRuntimeClasspath",
+        ":desktop:runtimeClasspath",
+        ":guarded-catvod-host:runtimeClasspath",
+        ":guarded-spider-helper:debugRuntimeClasspath",
+        ":guarded-spider-helper:releaseRuntimeClasspath",
+        ":guarded-webview-helper:debugRuntimeClasspath",
+        ":guarded-webview-helper:releaseRuntimeClasspath"
+      ],
+      "publisherLicenses": [
+        {
+          "name": "Apache-2.0",
+          "url": "https://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "selectedLicense": "Apache-2.0",
+      "cachedArtifactVariants": [
+        {
+          "file": "gson-2.15.0.jar",
+          "sha256": "96d3dd843dc2911de01cdabcd50064cb9e860353102a0a78c96fd833d396fc7d"
+        }
+      ],
+      "notices": [],
+      "publisherPomSha256": "426bc968a4e521865a58dd17a60389fed6195a1c357e3eb8bcb7cae31387bcae"
+    },
+    {
       "coordinate": "com.google.errorprone:error_prone_annotations:2.41.0",
       "scopes": [
         ":desktop:runtimeClasspath",
@@ -4868,6 +4926,35 @@
       ],
       "notices": [],
       "publisherPomSha256": "d80c889a4a6f711f6945fbee79e05ec247b178a567e9d5abf58eb26ebf0a0752"
+    },
+    {
+      "coordinate": "com.google.errorprone:error_prone_annotations:2.50.0",
+      "scopes": [
+        ":app:leanbackArm64_v8aReleaseRuntimeClasspath",
+        ":app:leanbackArmeabi_v7aReleaseRuntimeClasspath",
+        ":app:mobileArm64_v8aReleaseRuntimeClasspath",
+        ":desktop:runtimeClasspath",
+        ":guarded-catvod-host:runtimeClasspath",
+        ":guarded-spider-helper:debugRuntimeClasspath",
+        ":guarded-spider-helper:releaseRuntimeClasspath",
+        ":guarded-webview-helper:debugRuntimeClasspath",
+        ":guarded-webview-helper:releaseRuntimeClasspath"
+      ],
+      "publisherLicenses": [
+        {
+          "name": "Apache 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "selectedLicense": "Apache-2.0",
+      "cachedArtifactVariants": [
+        {
+          "file": "error_prone_annotations-2.50.0.jar",
+          "sha256": "4667724877f1d37a689202da191e23efa7657c62eef93ccdac406eccfe5cdd0a"
+        }
+      ],
+      "notices": [],
+      "publisherPomSha256": "71a0680d277324bab46bec4b00f6f111c1b794a931d0d8cda79bcb9246982f92"
     },
     {
       "coordinate": "com.google.guava:failureaccess:1.0.3",
@@ -6779,6 +6866,41 @@
         }
       ],
       "publisherPomSha256": "89c4213d6152a2699408caa440af5050a899073c82ba2df37a2f5f5eeda8e160"
+    },
+    {
+      "coordinate": "org.jsoup:jsoup:1.24.1",
+      "scopes": [
+        ":app:leanbackArm64_v8aReleaseRuntimeClasspath",
+        ":app:leanbackArmeabi_v7aReleaseRuntimeClasspath",
+        ":app:mobileArm64_v8aReleaseRuntimeClasspath",
+        ":desktop:runtimeClasspath",
+        ":guarded-catvod-host:runtimeClasspath",
+        ":guarded-spider-helper:debugRuntimeClasspath",
+        ":guarded-spider-helper:releaseRuntimeClasspath",
+        ":guarded-webview-helper:debugRuntimeClasspath",
+        ":guarded-webview-helper:releaseRuntimeClasspath"
+      ],
+      "publisherLicenses": [
+        {
+          "name": "The MIT License",
+          "url": "https://jsoup.org/license",
+          "distribution": "repo"
+        }
+      ],
+      "selectedLicense": "MIT",
+      "cachedArtifactVariants": [
+        {
+          "file": "jsoup-1.24.1.jar",
+          "sha256": "fabbb4aaf7fb5340aed0613826ecd110427999d765d8e0367cedde2950d7097c"
+        }
+      ],
+      "notices": [
+        {
+          "file": "third_party/package-assets/third-party/maven/org.jsoup__jsoup__1.24.1/jsoup-1.24.1.jar__META-INF__jsoup__LICENSE",
+          "sha256": "f5d724c5818010c61bff2e177f5b6452434bc054807522bf241940bca8b1d6b1"
+        }
+      ],
+      "publisherPomSha256": "387f01e1aae255a30fecae1b8377ec58a9e3bdc60008bfe934137101a4c95225"
     },
     {
       "coordinate": "org.jspecify:jspecify:1.0.0",
