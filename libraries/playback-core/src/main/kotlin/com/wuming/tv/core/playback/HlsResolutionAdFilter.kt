@@ -82,29 +82,75 @@ object HlsResolutionAdFilter {
                 ?.substringAfter(":")?.trim()?.toDoubleOrNull() ?: 0.0
             val totalDuration = blocks.sumOf { it.duration }
             var precedingDuration = 0.0
+            class Candidate(val first: Int, val last: Int, val block: Block)
+            val candidates = mutableListOf<Candidate>()
+            for (i in blocks.indices) {
+                val block = blocks[i]
+                if (i > 0 && i + 1 < blocks.size) {
+                    val combined = Block()
+                    for (last in i until blocks.lastIndex) {
+                        val next = blocks[last]
+                        combined.segments.addAll(next.segments)
+                        combined.duration += next.duration
+                        if (combined.duration <= 0 || combined.segments.isEmpty()) break
+                        if (timestampInsertion) {
+                            if (combined.duration > MAX_TIMESTAMP_INSERTION_SECONDS || combined.segments.size > 15) break
+                        } else if (combined.duration >= MAX_RESOLUTION_CHANGE_SECONDS) break
+                        val eligible = if (timestampInsertion) {
+                            targetDuration.isFinite() && targetDuration > 0
+                                && combined.segments.last().duration < targetDuration - 0.01
+                                && precedingDuration >= MIN_PROGRAMME_SECONDS
+                                && totalDuration - precedingDuration - combined.duration >= MIN_PROGRAMME_SECONDS
+                        } else blocks[i - 1].duration >= MIN_PROGRAMME_SECONDS
+                            && blocks[last + 1].duration >= MIN_PROGRAMME_SECONDS
+                        if (eligible) {
+                            val snapshot = Block().apply {
+                                segments.addAll(combined.segments)
+                                duration = combined.duration
+                            }
+                            candidates.add(Candidate(i, last, snapshot))
+                        }
+                        if (!timestampInsertion) break
+                    }
+                }
+                precedingDuration += block.duration
+            }
+            // An insertion can itself contain discontinuities. Inspect small
+            // bounded groups first so ordinary programme blocks do not consume
+            // the session before a later insertion is examined. Confirmation
+            // still checks every candidate segment and exact programme return.
+            val inspectionOrder = if (timestampInsertion) candidates.sortedWith(
+                compareBy<Candidate> { it.block.segments.size }.thenBy { it.block.duration }
+            ) else candidates
+            val removed = mutableSetOf<Int>()
+            val examined = mutableSetOf<Int>()
+            val groupsByStart = candidates.groupBy { it.first }
+            for (candidate in inspectionOrder) {
+                if (!examined.add(candidate.first) || candidate.first in removed) continue
+                // Once a reset is observed, finish checking that insertion's
+                // possible internal boundaries before spending probes elsewhere.
+                val startsInsertion = try {
+                    val left = read(blocks[candidate.first - 1].segments.last(), probe, cache)
+                    left != null && read(candidate.block.segments.first(), probe, cache)?.let {
+                        resets(left, it, timestampInsertion)
+                    } == true
+                } catch (_: Exception) { false }
+                if (!startsInsertion) continue
+                for (group in groupsByStart.getValue(candidate.first)) {
+                    if ((group.first..group.last).any { it in removed }) continue
+                    if (confirmed(blocks[group.first - 1], group.block, blocks[group.last + 1],
+                            probe, cache, timestampInsertion)) {
+                        removed.addAll(group.first..group.last)
+                        break
+                    }
+                }
+            }
             var removedBlocks = 0
             var removedSegments = 0
             val output = StringBuilder()
             for (i in blocks.indices) {
                 val block = blocks[i]
-                val remove = i > 0 && i + 1 < blocks.size
-                    && block.duration > 0
-                    && (if (timestampInsertion) block.duration <= MAX_TIMESTAMP_INSERTION_SECONDS
-                        else block.duration < MAX_RESOLUTION_CHANGE_SECONDS)
-                    && block.segments.isNotEmpty()
-                    && (!timestampInsertion || block.segments.size <= 15)
-                    && (if (timestampInsertion) {
-                        // A separately encoded insertion ends with a truncated segment.
-                        // Ordinary discontinuities alone must not spend the probe budget.
-                        targetDuration.isFinite() && targetDuration > 0
-                            && block.segments.last().duration < targetDuration - 0.01
-                            && precedingDuration >= MIN_PROGRAMME_SECONDS
-                            && totalDuration - precedingDuration - block.duration >= MIN_PROGRAMME_SECONDS
-                    } else blocks[i - 1].duration >= MIN_PROGRAMME_SECONDS
-                        && blocks[i + 1].duration >= MIN_PROGRAMME_SECONDS)
-                    && confirmed(blocks[i - 1], block, blocks[i + 1], probe, cache, timestampInsertion)
-                precedingDuration += block.duration
-                if (remove) {
+                if (i in removed) {
                     removedBlocks++
                     removedSegments += block.segments.size
                 } else {
@@ -177,15 +223,18 @@ object HlsResolutionAdFilter {
         }
     }
 
+    private fun resets(left: VideoInfo, first: VideoInfo, timestampInsertion: Boolean): Boolean =
+        (if (timestampInsertion) left.sameResolution(first) else !left.sameResolution(first)) &&
+            first.ptsSeconds <= 10 && left.ptsSeconds - first.ptsSeconds >= 30
+
     private fun confirmed(before: Block, ad: Block, after: Block, probe: Probe, cache: HashMap<String, VideoInfo?>, timestampInsertion: Boolean): Boolean {
         try {
             val previous = before.segments[before.segments.size - 1]
             val left = read(previous, probe, cache) ?: return false
             val first = read(ad.segments[0], probe, cache) ?: return false
+            if (!resets(left, first, timestampInsertion)) return false
             val right = read(after.segments[0], probe, cache) ?: return false
-            if (!(if (timestampInsertion) left.sameResolution(first) else !left.sameResolution(first))) return false
             if (!left.sameResolution(right)) return false
-            if (first.ptsSeconds > 10 || left.ptsSeconds - first.ptsSeconds < 30) return false
             if (kotlin.math.abs(right.ptsSeconds - (left.ptsSeconds + previous.duration)) > 0.5) return false
             var elapsed = 0.0
             val sampleIndices = if (timestampInsertion || ad.segments.size <= MAX_CANDIDATE_SAMPLES) {
