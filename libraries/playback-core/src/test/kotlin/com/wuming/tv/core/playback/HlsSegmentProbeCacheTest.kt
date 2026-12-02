@@ -33,7 +33,8 @@ class HlsSegmentProbeCacheTest {
         val (cached, uniqueCalls) = run(true)
         assertEquals(4, cached.removedSegments)
         assertEquals(uncached.content, cached.content)
-        assertEquals(9, duplicateCalls.size)
+        // Reject the format mismatch before probing the right-hand neighbour.
+        assertEquals(8, duplicateCalls.size)
         assertEquals(6, uniqueCalls.size)
         assertEquals(uniqueCalls.size, uniqueCalls.toSet().size)
     }

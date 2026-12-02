@@ -526,3 +526,24 @@ instrumentation methods together on the authorized tablet in 2.240 seconds,
 with no instrumentation skips. The real TS fixture removed exactly 15 segments
 through the Android adapter using the portable parser. App data was preserved,
 the fixture removed, and original power/lock settings restored.
+
+## Insertions containing their own discontinuities
+
+The timestamp-insertion pass also examines adjacent groups of blocks, bounded by
+30 seconds and 15 segments across the complete group. A discontinuity inside an
+advertisement no longer requires the film to resume halfway through that ad.
+Every candidate segment must retain the same confirmed format and continuous ad
+timeline, and the film must resume its exact pre-insertion timeline afterward.
+Short duration alone does not authorize removal.
+
+Candidates with fewer segments are inspected first, then shorter duration. This
+prevents ordinary short programme blocks from exhausting the shared probe budget
+before a later small insertion is examined. Resolution-change and post-roll rules,
+request timeouts and the overall preparation budget are unchanged. Failed or
+unavailable network probes still retain content.
+
+The sanitized Tokyo Taxi fixture covers reported ads around 5 minutes, 25:25 and
+1:01:36. Each spans two discontinuity blocks; the complete playlist regression
+requires removal of the 14 confirmed insertion segments while retaining all 1,558
+other segment URIs in order. Live TV validation remains pending; this source fix
+has not been installed on the user's in-use device.

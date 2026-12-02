@@ -85,4 +85,87 @@ class HlsTimestampInsertionFilterTest {
             assertEquals(0, calls)
         }
     }
+    @Test fun laterShortInsertionIsConfirmedBeforeOrdinaryBlocksExhaustProbeBudget() {
+        info.clear()
+        val playlist = buildString {
+            append("#EXTM3U\n#EXT-X-TARGETDURATION:8\n")
+            for (block in 0 until 90) {
+                append("#EXT-X-DISCONTINUITY\n")
+                for (part in 0 until 5) {
+                    val index = block * 5 + part
+                    append("#EXTINF:4,\np$index.ts\n")
+                    info[base + "p$index.ts"] = HlsResolutionAdFilter.VideoInfo(1920, 1080, 100.0 + index * 4)
+                }
+                if (block == 75) {
+                    append("#EXT-X-DISCONTINUITY\n#EXTINF:3.233,\na0.ts\n#EXTINF:5.433,\na1.ts\n")
+                    info[base + "a0.ts"] = HlsResolutionAdFilter.VideoInfo(1920, 1080, 1.4)
+                    info[base + "a1.ts"] = HlsResolutionAdFilter.VideoInfo(1920, 1080, 4.633)
+                }
+            }
+            append("#EXT-X-ENDLIST\n")
+        }
+        val calls = mutableListOf<String>()
+        val result = filter(playlist) {
+            calls.add(it)
+            if (calls.size > 24) throw java.io.IOException("probe budget exhausted")
+            info[it]
+        }
+        assertEquals(2, result.removedSegments)
+        assertEquals(listOf("p379.ts", "a0.ts", "p380.ts", "a1.ts"),
+            calls.take(4).map { it.removePrefix(base) })
+        assertEquals((0 until 450).map { base + "p$it.ts" },
+            result.content.lines().filter { it.isNotBlank() && !it.startsWith("#") })
+    }
+
+    @Test fun insertionWithInternalDiscontinuitiesRequiresEverySegmentAndExactFilmResumption() {
+        val original = fixture()
+        // Splitting the independently encoded insertion must not require the
+        // programme to resume after its first discontinuity-bounded half.
+        val split = original.replace("#EXTINF:2.0,\na7.ts", "#EXT-X-DISCONTINUITY\n#EXTINF:2.0,\na7.ts")
+        val result = filter(split)
+        assertEquals(15, result.removedSegments)
+        assertEquals((0 until 775).map { base + "p$it.ts" },
+            result.content.lines().filter { it.isNotBlank() && !it.startsWith("#") })
+        info[base + "a8.ts"] = HlsResolutionAdFilter.VideoInfo(1920, 1080, 100.0)
+        assertEquals(split, filter(split).content)
+        fixture()
+        info[base + "p735.ts"] = HlsResolutionAdFilter.VideoInfo(1920, 1080, 1500.76)
+        assertEquals(split, filter(split).content)
+    }
+
+    @Test fun capturedMovieRemovesAllThreeReportedInsertionsWithinSharedProbeBudget() {
+        val resource = "/hls/tokyo-taxi/"
+        val playlist = javaClass.getResource(resource + "insertions.m3u8")!!.readText()
+        val samples = com.google.gson.JsonParser.parseString(
+            javaClass.getResource(resource + "probes.json")!!.readText()).asJsonArray
+        info.clear()
+        for (sample in samples) {
+            val row = sample.asJsonObject
+            info[base + "segment-${row["index"].asInt}.ts"] = HlsResolutionAdFilter.VideoInfo(
+                row["width"].asInt, row["height"].asInt, row["pts"].asDouble)
+        }
+        val calls = mutableSetOf<String>()
+        val result = HlsAdFilterEngine.purify(base, base, playlist, emptyList(), {
+            calls.add(it)
+            if (calls.size > 24) throw java.io.IOException("probe budget exhausted")
+            info[it]
+        }) { b, r -> URI.create(b).resolve(r).toString() }
+        val removed = (74..78).toSet() + (379..382).toSet() + (923..927).toSet()
+        assertEquals(14, result.insertion.removedSegments)
+        assertEquals((0 until 1572).filter { it !in removed }.map { base + "segment-$it.ts" },
+            result.content.lines().filter { it.isNotBlank() && !it.startsWith("#") })
+    }
+
+    @Test fun adjacentGroupsKeepTheExistingDurationAndSegmentLimits() {
+        val original = fixture()
+        val tooMany = original.replace("#EXTINF:1.28,\na14.ts\n",
+            "#EXTINF:1.28,\na14.ts\n#EXTINF:0.1,\na15.ts\n")
+        info[base + "a15.ts"] = HlsResolutionAdFilter.VideoInfo(1920, 1080, 30.76)
+        assertEquals(tooMany, filter(tooMany).content)
+        val tooLong = fixture().replace("#EXTINF:2.0,", "#EXTINF:2.2,")
+        for (i in 0 until 15) info[base + "a$i.ts"] =
+            HlsResolutionAdFilter.VideoInfo(1920, 1080, 1.48 + i * 2.2)
+        assertEquals(tooLong, filter(tooLong).content)
+    }
+
 }
