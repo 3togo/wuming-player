@@ -224,7 +224,9 @@ object HlsResolutionAdFilter {
     }
 
     private fun resets(left: VideoInfo, first: VideoInfo, timestampInsertion: Boolean): Boolean =
-        (if (timestampInsertion) left.sameResolution(first) else !left.sameResolution(first)) &&
+        // The short pass checks every segment and exact programme resumption;
+        // its insertion can have either the same or a different resolution.
+        (timestampInsertion || !left.sameResolution(first)) &&
             first.ptsSeconds <= 10 && left.ptsSeconds - first.ptsSeconds >= 30
 
     private fun confirmed(before: Block, ad: Block, after: Block, probe: Probe, cache: HashMap<String, VideoInfo?>, timestampInsertion: Boolean): Boolean {
@@ -250,7 +252,7 @@ object HlsResolutionAdFilter {
                     continue
                 }
                 val info = read(segment, probe, cache) ?: return false
-                if (!(if (timestampInsertion) left.sameResolution(info) else !left.sameResolution(info)) || !first.sameResolution(info) || kotlin.math.abs(info.ptsSeconds - (first.ptsSeconds + elapsed)) > 0.5) return false
+                if (!first.sameResolution(info) || kotlin.math.abs(info.ptsSeconds - (first.ptsSeconds + elapsed)) > 0.5) return false
                 elapsed += segment.duration
             }
             return true

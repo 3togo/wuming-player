@@ -2,7 +2,7 @@ package com.wuming.android.tv.ui.dialog
 
 import android.app.Activity
 import android.widget.TextView
-import androidx.appcompat.app.AlertDialog
+import com.wuming.android.tv.R
 import com.wuming.android.tv.databinding.DialogContentBinding
 import com.wuming.android.tv.ui.custom.CustomMovement
 import com.wuming.android.tv.utils.TvAlertDialogBuilder
@@ -27,10 +27,14 @@ open class ContentDialog {
                 com.wuming.android.tv.utils.DialogUtil
                     .inflater(activity),
             )
-        val dialog = TvAlertDialogBuilder(activity).setView(binding.root).create()
+        val dialog = TvAlertDialogBuilder(activity)
+            .setView(binding.root)
+            .setPositiveButton(R.string.dialog_close, null)
+            .create()
         dialog.window!!.setDimAmount(0f)
-        initView(binding.text, content)
+        initView(binding.text, content?.takeUnless { it.isBlank() } ?: activity.getText(R.string.error_empty))
         dialog.show()
+        binding.root.requestFocus()
     }
 
     private fun initView(

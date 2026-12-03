@@ -547,3 +547,35 @@ The sanitized Tokyo Taxi fixture covers reported ads around 5 minutes, 25:25 and
 requires removal of the 14 confirmed insertion segments while retaining all 1,558
 other segment URIs in order. Live TV validation remains pending; this source fix
 has not been installed on the user's in-use device.
+
+## Short insertions with a different resolution
+
+The Wind Breaker season 2 episode 1 report exposed a gap between the two enclosed
+passes. Its five inserted segments are 1080p inside a 720p programme. The short
+pass formerly required programme and insertion resolutions to match; the long
+resolution pass required each neighbouring programme block to last 60 seconds.
+A 55-second neighbouring block therefore kept this measured insertion in playback.
+
+The short pass now permits either matching or different programme/insertion
+resolutions. Every insertion segment must still have the same candidate resolution
+and continuous timestamp sequence, and the programme must return to its preceding
+resolution and exact expected timestamp. Its existing truncated-tail, 30-second,
+15-segment, 60-second surrounding-content and network-budget limits remain in force.
+The long resolution-change pass retains its separate eligibility rules.
+
+The sanitized `hls/wind-breaker` fixture reproduces the miss before the fix and
+requires all five inserted references to be removed while preserving the other
+360 references in order. Higher- and lower-resolution negative controls retain
+content without a reset or exact programme resumption. Desktop relay coverage
+also exercises same/lower/higher insertions between short programme blocks.
+Validation on Ubuntu 26.10 with OpenJDK 21 passed 404 tests across the complete
+playback-core suite, desktop HLS tests and both Android HLS unit-test variants.
+One optional original-media post-roll test was skipped because its local media
+was unavailable. The two new regressions failed before the correction and pass
+with it. A private ARM32 verification APK containing the correction was installed
+in place with the existing signing identity; all 16 preference-file hashes were
+unchanged before relaunch. The TV screenshot confirmed that an empty source
+description now displays a message and a Close button. The remote-key check did
+not establish OK/Back dismissal reliably, so that coverage remains pending.
+Playback at the originally reported advertisement position has not been rechecked
+on the installed build. No public APK release was published.

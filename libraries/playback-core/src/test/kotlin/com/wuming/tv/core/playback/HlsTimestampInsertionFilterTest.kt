@@ -133,8 +133,8 @@ class HlsTimestampInsertionFilterTest {
         assertEquals(split, filter(split).content)
     }
 
-    @Test fun capturedMovieRemovesAllThreeReportedInsertionsWithinSharedProbeBudget() {
-        val resource = "/hls/tokyo-taxi/"
+    private fun capturedFixture(name: String): String {
+        val resource = "/hls/$name/"
         val playlist = javaClass.getResource(resource + "insertions.m3u8")!!.readText()
         val samples = com.google.gson.JsonParser.parseString(
             javaClass.getResource(resource + "probes.json")!!.readText()).asJsonArray
@@ -144,6 +144,11 @@ class HlsTimestampInsertionFilterTest {
             info[base + "segment-${row["index"].asInt}.ts"] = HlsResolutionAdFilter.VideoInfo(
                 row["width"].asInt, row["height"].asInt, row["pts"].asDouble)
         }
+        return playlist
+    }
+
+    @Test fun capturedMovieRemovesAllThreeReportedInsertionsWithinSharedProbeBudget() {
+        val playlist = capturedFixture("tokyo-taxi")
         val calls = mutableSetOf<String>()
         val result = HlsAdFilterEngine.purify(base, base, playlist, emptyList(), {
             calls.add(it)
@@ -154,6 +159,34 @@ class HlsTimestampInsertionFilterTest {
         assertEquals(14, result.insertion.removedSegments)
         assertEquals((0 until 1572).filter { it !in removed }.map { base + "segment-$it.ts" },
             result.content.lines().filter { it.isNotBlank() && !it.startsWith("#") })
+    }
+
+    @Test fun capturedEpisodeRemovesHigherResolutionInsertionBetweenShortProgrammeBlocks() {
+        val playlist = capturedFixture("wind-breaker")
+        val calls = mutableSetOf<String>()
+        val result = HlsAdFilterEngine.purify(base, base, playlist, emptyList(), {
+            calls.add(it)
+            if (calls.size > 24) throw java.io.IOException("probe budget exhausted")
+            info[it]
+        }) { b, r -> URI.create(b).resolve(r).toString() }
+        assertEquals(5, result.insertion.removedSegments)
+        assertEquals((0 until 365).filter { it !in 74..78 }.map { base + "segment-$it.ts" },
+            result.content.lines().filter { it.isNotBlank() && !it.startsWith('#') })
+    }
+
+    @Test fun shortDifferentResolutionInsertionStillRequiresUniformFormatResetAndProgrammeReturn() {
+        for ((width, height) in listOf(1280 to 720, 2560 to 1440)) {
+            val playlist = fixture()
+            for (i in 0 until 15) info[base + "a$i.ts"] =
+                HlsResolutionAdFilter.VideoInfo(width, height, 1.48 + i * 2)
+            assertEquals(15, filter(playlist).removedSegments)
+            val first = info.getValue(base + "a0.ts")
+            info[base + "a0.ts"] = HlsResolutionAdFilter.VideoInfo(width, height, 1471.48)
+            assertEquals(playlist, filter(playlist).content)
+            info[base + "a0.ts"] = first
+            info[base + "p735.ts"] = HlsResolutionAdFilter.VideoInfo(1920, 1080, 1500.76)
+            assertEquals(playlist, filter(playlist).content)
+        }
     }
 
     @Test fun adjacentGroupsKeepTheExistingDurationAndSegmentLimits() {

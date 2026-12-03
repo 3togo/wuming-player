@@ -56,49 +56,61 @@ class HlsSharedAdFilterTest {
     }
 
     @Test fun desktopUsesSharedDetectorsForSameLowerAndHigherResolutionInsertions() {
-        for (mode in listOf("same", "lower", "higher")) {
-            val programmeSps = if (mode == "higher") PROGRAMME else AD
-            val insertionSps = if (mode == "lower") PROGRAMME else AD
-            val features = mapOf("before.ts" to 100.0, "a.ts" to 1.48, "b.ts" to 8.44,
-                "c.ts" to 12.44, "d.ts" to 15.0, "after.ts" to 160.0)
-            val requests = ConcurrentHashMap<String, Int>()
-            val server = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)
-            val manifest = "#EXTM3U\n#EXT-X-TARGETDURATION:60\n#EXTINF:60,\nbefore.ts\n" +
-                "#EXT-X-DISCONTINUITY\n#EXTINF:6.96,\na.ts\n#EXTINF:4,\nb.ts\n" +
-                "#EXTINF:2.56,\nc.ts\n#EXTINF:3.84,\nd.ts\n" +
-                "#EXT-X-DISCONTINUITY\n#EXTINF:60,\nafter.ts\n#EXT-X-ENDLIST\n"
-            server.createContext("/") { exchange ->
-                val name = exchange.requestURI.path.substringAfterLast('/')
-                val bytes = if (name == "episode.m3u8") manifest.toByteArray() else ts(
-                    if (name == "before.ts" || name == "after.ts") programmeSps else insertionSps,
-                    features.getValue(name))
-                if (exchange.requestHeaders.getFirst("Range") != null) {
-                    assertEquals("bytes=0-65535", exchange.requestHeaders.getFirst("Range"))
-                    assertEquals("identity", exchange.requestHeaders.getFirst("Accept-Encoding"))
-                    assertEquals("fixture", exchange.requestHeaders.getFirst("Cookie"))
-                    requests.merge(name, 1, Int::plus)
+        for (shortProgrammeBlocks in listOf(false, true)) {
+            for (mode in listOf("same", "lower", "higher")) {
+                val programmeSps = if (mode == "higher") PROGRAMME else AD
+                val insertionSps = if (mode == "lower") PROGRAMME else AD
+                val count = if (shortProgrammeBlocks) 3 else 1
+                val duration = 60.0 / count
+                val before = (0 until count).map { "before-$it.ts" }
+                val after = (0 until count).map { "after-$it.ts" }
+                val features = mutableMapOf("a.ts" to 1.48, "b.ts" to 8.44,
+                    "c.ts" to 12.44, "d.ts" to 15.0)
+                before.forEachIndexed { i, name -> features[name] = 100.0 + i * duration }
+                after.forEachIndexed { i, name -> features[name] = 160.0 + i * duration }
+                val requests = ConcurrentHashMap<String, Int>()
+                val server = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)
+                fun programme(names: List<String>) = names.joinToString("") {
+                    "#EXT-X-DISCONTINUITY\n#EXTINF:$duration,\n$it\n"
                 }
-                exchange.sendResponseHeaders(200, bytes.size.toLong())
-                exchange.responseBody.use { it.write(bytes) }
-                exchange.close()
-            }
-            server.start()
-            val base = "http://127.0.0.1:${server.address.port}/"
-            var prepared: PreparedPlaybackTarget? = null
-            try {
-                prepared = HlsCompatibilityPreparer().prepare(base + "episode.m3u8", mapOf("Cookie" to "fixture"))
-                val filtered = HttpClient.newHttpClient().send(
-                    HttpRequest.newBuilder(URI(prepared.location)).GET().build(), HttpResponse.BodyHandlers.ofString()).body()
-                val segments = filtered.lines().filter { it.isNotBlank() && !it.startsWith('#') }.map {
-                    val encoded = URI(it).path.substringAfterLast('/')
-                    URI(String(Base64.getUrlDecoder().decode(encoded))).path.substringAfterLast('/')
+                val manifest = "#EXTM3U\n#EXT-X-TARGETDURATION:60\n" + programme(before) +
+                    "#EXT-X-DISCONTINUITY\n#EXTINF:6.96,\na.ts\n#EXTINF:4,\nb.ts\n" +
+                    "#EXTINF:2.56,\nc.ts\n#EXTINF:3.84,\nd.ts\n" +
+                    programme(after) + "#EXT-X-ENDLIST\n"
+                server.createContext("/") { exchange ->
+                    val name = exchange.requestURI.path.substringAfterLast('/')
+                    val bytes = if (name == "episode.m3u8") manifest.toByteArray() else ts(
+                        if (name in before || name in after) programmeSps else insertionSps,
+                        features.getValue(name))
+                    if (exchange.requestHeaders.getFirst("Range") != null) {
+                        assertEquals("bytes=0-65535", exchange.requestHeaders.getFirst("Range"))
+                        assertEquals("identity", exchange.requestHeaders.getFirst("Accept-Encoding"))
+                        assertEquals("fixture", exchange.requestHeaders.getFirst("Cookie"))
+                        requests.merge(name, 1, Int::plus)
+                    }
+                    exchange.sendResponseHeaders(200, bytes.size.toLong())
+                    exchange.responseBody.use { it.write(bytes) }
+                    exchange.close()
                 }
-                assertEquals(mode, listOf("before.ts", "after.ts"), segments)
-                assertEquals(mode, features.keys, requests.keys)
-                assertTrue(mode, requests.values.all { it == 1 })
-            } finally {
-                prepared?.resource?.close()
-                server.stop(0)
+                server.start()
+                val base = "http://127.0.0.1:${server.address.port}/"
+                var prepared: PreparedPlaybackTarget? = null
+                try {
+                    prepared = HlsCompatibilityPreparer().prepare(base + "episode.m3u8", mapOf("Cookie" to "fixture"))
+                    val filtered = HttpClient.newHttpClient().send(
+                        HttpRequest.newBuilder(URI(prepared.location)).GET().build(), HttpResponse.BodyHandlers.ofString()).body()
+                    val segments = filtered.lines().filter { it.isNotBlank() && !it.startsWith('#') }.map {
+                        val encoded = URI(it).path.substringAfterLast('/')
+                        URI(String(Base64.getUrlDecoder().decode(encoded))).path.substringAfterLast('/')
+                    }
+                    assertEquals(mode, before + after, segments)
+                    val expectedProbes = listOf(before.last(), after.first(), "a.ts", "b.ts", "c.ts", "d.ts").toSet()
+                    assertEquals(mode, expectedProbes, requests.keys)
+                    assertTrue(mode, requests.values.all { it == 1 })
+                } finally {
+                    prepared?.resource?.close()
+                    server.stop(0)
+                }
             }
         }
     }
