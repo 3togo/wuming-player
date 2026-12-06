@@ -56,6 +56,7 @@ behavior, update the topic file and treat verified code as authoritative.
 | --- | --- |
 | [projection-protocols.md](projection-protocols.md) | Currently supported and unsupported casting protocols |
 | [dlna-pairing.md](dlna-pairing.md) | DLNA QR pairing flow and access enforcement |
+| [skyworth-hd-cast-http-500.md](skyworth-hd-cast-http-500.md) | TV-side HD Cast descriptor failure, repair results, and the working DLNA receiver |
 | [cast-auto-next.md](cast-auto-next.md) | DLNA auto-next-episode lifecycle and device compatibility |
 | [google-cast-decision.md](google-cast-decision.md) | Google Cast adoption decision (deferred) and reconsideration criteria |
 | [implementation-summary.md](implementation-summary.md) | DLNA casting implementation summary |
