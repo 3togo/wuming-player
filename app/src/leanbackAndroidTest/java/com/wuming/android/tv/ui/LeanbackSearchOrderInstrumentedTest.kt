@@ -1,6 +1,8 @@
 package com.wuming.android.tv.ui
 
 import android.view.KeyEvent
+import android.view.View
+import android.widget.TextView
 import android.content.Intent
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -66,6 +68,21 @@ class LeanbackSearchOrderInstrumentedTest {
             scenario.onActivity { activity ->
                 val grid = activity.findViewById<RecyclerView>(R.id.mGridView)
                 val sites = activity.findViewById<RecyclerView>(R.id.mGridViewWord)
+                val firstCard = grid.findViewHolderForAdapterPosition(0)!!.itemView
+                val badge = firstCard.findViewById<TextView>(R.id.tvSite)
+                assertTrue("The first result's source badge must be shown", badge.isShown)
+                assertEquals(slow.name, badge.text.toString())
+                if (!siteFocus) {
+                    val adapter = grid.adapter as LeanbackFastSearchAdapter
+                    val holder = adapter.onCreateViewHolder(grid, adapter.getItemViewType(0))
+                    holder.bind(first)
+                    holder.bind(vod(Site.get("unnamed-source", ""), "unnamed-result", "Unnamed source result"))
+                    assertEquals(View.GONE, holder.tvSite.visibility)
+                    assertEquals("", holder.tvSite.text.toString())
+                    holder.bind(later.first())
+                    assertEquals(View.VISIBLE, holder.tvSite.visibility)
+                    assertEquals(popular.name, holder.tvSite.text.toString())
+                }
                 val target = if (siteFocus) sites.findViewHolderForAdapterPosition(1) else grid.findViewHolderForAdapterPosition(0)
                 assertNotNull("Focused item must be attached", target)
                 assertTrue(target!!.itemView.requestFocus())
@@ -93,6 +110,10 @@ class LeanbackSearchOrderInstrumentedTest {
                 assertEquals(grid.adapter!!.getItemId(expectedPosition), focused.itemId)
                 if (siteFocus) {
                     assertEquals(listOf(first), (field(activity, "searchAdapterFilter") as LeanbackFastSearchAdapter).getData())
+                    val filteredGrid = activity.findViewById<RecyclerView>(R.id.mGridViewFilter)
+                    val badge = filteredGrid.findViewHolderForAdapterPosition(0)!!.itemView.findViewById<TextView>(R.id.tvSite)
+                    assertTrue("The filtered result's source badge must be shown", badge.isShown)
+                    assertEquals(slow.name, badge.text.toString())
                 }
             }
         }

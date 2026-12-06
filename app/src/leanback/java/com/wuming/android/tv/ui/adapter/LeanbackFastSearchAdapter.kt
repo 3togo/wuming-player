@@ -12,7 +12,6 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.core.view.doOnNextLayout
 import com.wuming.android.tv.LeanbackProduct
 import com.wuming.android.tv.R
-import com.wuming.android.tv.api.config.VodConfig
 import com.wuming.android.tv.bean.Style
 import com.wuming.android.tv.bean.Vod
 import com.wuming.android.tv.utils.ImgUtil
@@ -106,7 +105,7 @@ open class LeanbackFastSearchAdapter : RecyclerView.Adapter<LeanbackFastSearchAd
         }
         TextScale.bind(holder.tvName)
         TextScale.bind(holder.tvNote)
-        holder.tvSite?.let { TextScale.bind(it) }
+        TextScale.bind(holder.tvSite)
         return holder
     }
 
@@ -129,7 +128,7 @@ open class LeanbackFastSearchAdapter : RecyclerView.Adapter<LeanbackFastSearchAd
     ) : RecyclerView.ViewHolder(itemView) {
         val ivThumb: ImageView = itemView.findViewById(R.id.ivThumb)
         val tvName: TextView = itemView.findViewById(R.id.tvName)
-        val tvSite: TextView? = itemView.findViewById(R.id.tvSite)
+        val tvSite: TextView = itemView.findViewById(R.id.tvSite)
         val tvNote: TextView = itemView.findViewById(R.id.tvNote)
         private var currentItem: Vod? = null
 
@@ -151,8 +150,9 @@ open class LeanbackFastSearchAdapter : RecyclerView.Adapter<LeanbackFastSearchAd
 
             tvName.text = item.getSearchDisplayName()
 
-            val siteName = if (VodConfig.get().getSite(item.getSiteKey()) != null) VodConfig.get().getSite(item.getSiteKey()).name else ""
-            tvSite!!.text = siteName
+            val siteName = item.getSiteName()
+            tvSite.text = siteName
+            tvSite.visibility = if (siteName.isNotBlank()) View.VISIBLE else View.GONE
             tvNote.visibility = if (item.remarks.isEmpty()) View.GONE else View.VISIBLE
             if (item.remarks.isNotEmpty()) tvNote.text = item.remarks
             if (item.pic.isNotEmpty()) {
