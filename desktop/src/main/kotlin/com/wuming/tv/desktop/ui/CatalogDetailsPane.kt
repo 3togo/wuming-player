@@ -35,7 +35,8 @@ internal class CatalogDetailsPane : JEditorPane() {
     fun showDescription(title: String, metadata: List<String>, synopsis: String) {
         val heading = CatalogDescriptionHtml.text(title)
         val summary = metadata.joinToString("<br>", transform = CatalogDescriptionHtml::text)
-        setHtml("<h3>$heading</h3><p>$summary</p>${CatalogDescriptionHtml.fragment(synopsis)}")
+        val description = CatalogDescriptionHtml.fragment(synopsis.ifBlank { "No synopsis available." })
+        setHtml("<h3>$heading</h3><p>$summary</p>$description")
     }
 
     fun showPlainText(value: String) {

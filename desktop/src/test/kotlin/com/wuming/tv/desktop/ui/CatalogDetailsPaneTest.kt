@@ -54,6 +54,20 @@ class CatalogDetailsPaneTest {
         }
     }
 
+    @Test fun blankSynopsisDisplaysFallbackAlongsideMetadata() = SwingUtilities.invokeAndWait {
+        val pane = CatalogDetailsPane()
+        pane.showDescription("Movie", listOf("Year: 2026"), " \n\t")
+        val visible = pane.document.getText(0, pane.document.length)
+        assertTrue(visible.contains("Movie"))
+        assertTrue(visible.contains("Year: 2026"))
+        assertTrue(visible.contains("No synopsis available."))
+
+        pane.showDescription("Next movie", emptyList(), "<p>Provider synopsis</p>")
+        val next = pane.document.getText(0, pane.document.length)
+        assertTrue(next.contains("Provider synopsis"))
+        assertFalse(next.contains("No synopsis available."))
+    }
+
     @Test fun plainPreviewsAndAuditAppendsRemainLiteral() = SwingUtilities.invokeAndWait {
         val pane = CatalogDetailsPane()
         pane.showPlainText("Source <audit> & status\nFirst line\n")
