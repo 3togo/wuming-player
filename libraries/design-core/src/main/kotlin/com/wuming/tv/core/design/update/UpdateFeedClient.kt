@@ -39,7 +39,7 @@ class UpdateFeedClient(
             }
         }) }
         var valid = 0
-        val artifacts = mutableListOf<UpdateArtifact>()
+        val artifacts = mutableMapOf<String, UpdateArtifact>()
         val reachable = mutableSetOf<String>()
         val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(9)
         try {
@@ -50,7 +50,7 @@ class UpdateFeedClient(
                     val (feed, artifact) = done.get()
                     valid++
                     reachable += if (URI(feed).host == "raw.githubusercontent.com") "github.com" else URI(feed).host
-                    if (artifact != null) artifacts += artifact
+                    if (artifact != null) artifacts[feed] = artifact
                     diagnostics.debug("Feed OK: ${URI(feed).host}, candidate=${artifact?.code ?: "current"}")
                 } catch (error: java.util.concurrent.ExecutionException) {
                     diagnostics.warning("Feed unavailable: ${error.cause?.message}")
@@ -58,7 +58,7 @@ class UpdateFeedClient(
             }
             if (valid == 0) throw IOException("All update feeds unavailable")
             val preferred = preferredHost()
-            val selected = UpdateManifest.newest(artifacts, if (preferred in reachable) preferred!! else "")
+            val selected = UpdateManifest.newest(feeds.mapNotNull(artifacts::get), preferred?.takeIf { it in reachable }.orEmpty())
             diagnostics.debug("Selected: ${selected?.code ?: "current"}, mirrors=${selected?.urls?.size ?: 0}")
             return selected
         } finally {

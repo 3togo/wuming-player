@@ -114,6 +114,14 @@ package and has its own version and signer. Normal verification builds keep
 update checking disabled. Publish and verify all testing APK assets before
 advancing this feed.
 
+The verification app also reads `channels/verification.json` on the
+`catalog-testing` branch of the `freetogo/TV-updates` Gitee mirror. Both
+manifests list the same signed public APKs and digests, with each host's URL
+first in its own manifest. Verify unauthenticated downloads from both hosts
+before publishing either manifest. Existing testing APKs installed before
+Gitee support need a one-time installation of a mirror-capable build. Never
+upload the private catalog or its companion updater with the public APKs.
+
 ## Bootstrap limitation
 
 Previously installed builds hard-code FongMi's update endpoint. They require
