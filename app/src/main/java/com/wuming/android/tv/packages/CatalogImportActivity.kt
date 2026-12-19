@@ -68,10 +68,9 @@ class CatalogImportActivity : AppCompatActivity() {
             R.string.source_catalog_append_update to Mode.APPEND_UPDATE,
         )
         val configuration = resources.configuration
-        if (!Util.isLeanback() && configuration.smallestScreenWidthDp >= 600 &&
-            configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-        ) {
-            showTabletChoices(uri, choices)
+        // The floating alert's list can collapse in a short mobile landscape window.
+        if (!Util.isLeanback() && configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+            showLandscapeChoices(uri, choices)
             return
         }
         val dialog = TvAlertDialogBuilder(this, R.style.DarkDialogStyle)
@@ -91,9 +90,9 @@ class CatalogImportActivity : AppCompatActivity() {
         TvDialogFocus.list(dialog)
     }
 
-    private fun showTabletChoices(uri: Uri, choices: List<Pair<Int, Mode>>) {
+    private fun showLandscapeChoices(uri: Uri, choices: List<Pair<Int, Mode>>) {
         val padding = ControlSpacing.dimensionPixels(this, R.dimen.vs_24)
-        val width = ControlSpacing.dimensionPixels(this, R.dimen.vs_480)
+        val width = minOf(ControlSpacing.dimensionPixels(this, R.dimen.vs_480), resources.displayMetrics.widthPixels)
         val themed = ContextThemeWrapper(this, R.style.AppDialogContentStyle)
         val (background, foreground) = themed.obtainStyledAttributes(
             intArrayOf(R.attr.dialogSurface, R.attr.dialogOnSurface),
