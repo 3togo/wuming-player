@@ -1,8 +1,37 @@
 {
   "schema": 1,
   "channel": "verification",
-  "code": 1,
-  "name": "",
-  "desc": "",
-  "artifacts": []
+  "code": 662,
+  "name": "6.4.5 Catalog Testing 1",
+  "desc": "Public testing build with private catalog import and in-app update controls.",
+  "commit": "445a05310c0095c70542953ae69bf6d6934e6465",
+  "artifacts": [
+    {
+      "mode": "mobile",
+      "abi": "arm64_v8a",
+      "packageName": "com.wuming.android.tv.publicedition.verification",
+      "url": "https://github.com/3togo/wuming-player/releases/download/v6.4.5-catalog-testing.1/mobile-arm64_v8a-20261219445a.apk",
+      "sha256": "7a04e30e704e747e6844caa09a1bc747239a741870dc4b52dfff5167ca2171ca",
+      "certificateSha256": "43835468ebb93b20aa34c1fc12775583f1b6b6280ff87826b0ef6b1425a1795b",
+      "size": 50836091
+    },
+    {
+      "mode": "leanback",
+      "abi": "arm64_v8a",
+      "packageName": "com.wuming.android.tv.publicedition.verification",
+      "url": "https://github.com/3togo/wuming-player/releases/download/v6.4.5-catalog-testing.1/leanback-arm64_v8a-20261219445a.apk",
+      "sha256": "d861e23adb2a1d55bb0c7e37df18eea6ac9adc871ae2a22af688f8afb7c38832",
+      "certificateSha256": "43835468ebb93b20aa34c1fc12775583f1b6b6280ff87826b0ef6b1425a1795b",
+      "size": 51772217
+    },
+    {
+      "mode": "leanback",
+      "abi": "armeabi_v7a",
+      "packageName": "com.wuming.android.tv.publicedition.verification",
+      "url": "https://github.com/3togo/wuming-player/releases/download/v6.4.5-catalog-testing.1/leanback-armeabi_v7a-20261219445a.apk",
+      "sha256": "9535776eebe1fb5f7baba4cc11eb7c0743da150a0bff427a68e5e80edf0c8f13",
+      "certificateSha256": "43835468ebb93b20aa34c1fc12775583f1b6b6280ff87826b0ef6b1425a1795b",
+      "size": 47041577
+    }
+  ]
 }
