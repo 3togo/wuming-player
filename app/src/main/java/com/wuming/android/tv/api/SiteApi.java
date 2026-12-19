@@ -26,6 +26,7 @@ import com.wuming.tv.core.media.OpenDriveShadowProbe;
 import com.wuming.android.tv.media.AndroidMediaPipelineFactory;
 import com.wuming.tv.core.media.OpenDriveUri;
 import com.wuming.android.tv.player.Source;
+import com.wuming.android.tv.utils.Notify;
 import com.wuming.android.tv.utils.ResUtil;
 import com.wuming.android.tv.utils.Sniffer;
 import com.wuming.android.tv.utils.VideoRankManager;
@@ -301,25 +302,15 @@ public class SiteApi {
         Site site = VodConfig.get().getSite(key);
         com.wuming.android.tv.utils.QuarkPlaybackTrace.write("resolver builtin="
                 + VodConfig.OPEN_DRIVE_KEY.equals(key));
-        if (linkRoute == AppSettings.LINK_ROUTE_BUILTIN
-                && com.wuming.tv.core.playback.DramaVideoResolver.supports(site.getApi(), id)) {
-            Source.get().stop();
-            String reference = new com.wuming.tv.core.playback.DramaVideoResolver().resolve(id);
-            Result result = new Result();
-            result.setUrl(reference);
-            result.setFormat("video/mp4");
-            result.setParse(0);
-            result.setKey(key);
-            result.setFlag(flag);
-            SpiderDebug.log("player-route", "sourceKey=%s,stage=native-drama-cenc", sourceKey);
-            return result;
-        }
         SpiderDebug.log("player-route", "sourceKey=%s,targetKey=%s,selectedRoute=%s,stage=resolve",
                 sourceKey, key, linkRoute == AppSettings.LINK_ROUTE_BUILTIN
                         ? "opendrive" : "direct");
         Source.get().stop();
         if (site.getType() == 3) {
             if (Prefers.getBoolean("crash")) return Result.empty();
+            boolean aiDramaNeedsProviderLogin = linkRoute == AppSettings.LINK_ROUTE_BUILTIN
+                    && com.wuming.tv.core.playback.DramaVideoResolver.supports(site.getApi(), id);
+            if (aiDramaNeedsProviderLogin) Notify.show(R.string.opendrive_ai_drama_provider_login);
             /*
              * REGRESSION GUARDRAIL:
              * Player calls can open Quark/UC/Baidu QR login UI. Do not switch
@@ -337,6 +328,9 @@ public class SiteApi {
             }
             SpiderDebug.log("player", "key=%s,responseLength=%s", key, playerContent.length());
             Result result = preparePlayerResult(site, key, flag, playerContent);
+            if (aiDramaNeedsProviderLogin && !result.hasMsg() && result.getRealUrl().isEmpty()) {
+                result.setMsg(ResUtil.getString(R.string.opendrive_ai_drama_provider_login));
+            }
             Result fallback = tryOpenDriveFallback(linkRoute, sourceKey, flag, sourceId, result);
             if (fallback != null) return fallback;
             return observeOpenDriveShadow(result, id);

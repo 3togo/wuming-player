@@ -254,6 +254,7 @@
     <string name="cloud_qr_not_found">No supported QR code was found. Select QR login on the page, then choose Auto again.</string>
     <string name="cloud_storage_login_confirmed">%1$s login confirmed. Playback routes refreshed.</string>
     <string name="opendrive_mdrive_uc_fallback">Built-in OpenDrive failed, so playback switched to MDrive. Start UC login from MDrive.</string>
+    <string name="opendrive_ai_drama_provider_login">OpenDrive is unavailable for this episode. Sign in separately using the provider’s QR code.</string>
     <string name="cloud_storage_title">Accounts &amp; cloud drives</string>
     <string name="cloud_storage_cache_title">TVBox cloud cache</string>
     <string name="open_drive_share_title">Cloud share</string>
