@@ -11,6 +11,7 @@ import com.wuming.android.tv.R
 import com.wuming.android.tv.utils.Task
 import com.wuming.android.tv.utils.TvAlertDialogBuilder
 import com.wuming.android.tv.utils.TvDialogFocus
+import com.wuming.android.tv.utils.Util
 import com.wuming.tv.core.source.config.SourceCatalogPack
 import com.wuming.tv.core.source.config.SourceCatalogStore.Mode
 
@@ -60,8 +61,13 @@ class CatalogImportActivity : AppCompatActivity() {
             }
             .setOnCancelListener { finish() }
             .show()
-        dialog.window?.setLayout(minOf(resources.displayMetrics.widthPixels * 9 / 10,
-            resources.getDimensionPixelSize(R.dimen.vs_480)), WRAP_CONTENT)
+        val metrics = resources.displayMetrics
+        val maxSize = resources.getDimensionPixelSize(R.dimen.vs_480)
+        val width = minOf(metrics.widthPixels * 9 / 10, maxSize)
+        // A floating wrap-content dialog can clip enlarged list rows on a tablet.
+        val height = if (!Util.isLeanback() && resources.configuration.smallestScreenWidthDp >= 600)
+            minOf(metrics.heightPixels * 9 / 10, maxSize) else WRAP_CONTENT
+        dialog.window?.setLayout(width, height)
         TvDialogFocus.list(dialog)
     }
 
