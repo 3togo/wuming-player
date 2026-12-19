@@ -1,46 +1,37 @@
 {
   "schema": 1,
   "channel": "verification",
-  "code": 665,
-  "name": "6.4.5 Catalog Testing 3",
-  "desc": "Public testing build with catalog versions and four import modes.",
-  "commit": "7fa99d115d1a839684966d2bdd6d53001692b4a2",
+  "code": 666,
+  "name": "6.4.5 Catalog Testing 4",
+  "desc": "Keeps all four catalog import choices visible on tablets in landscape.",
+  "commit": "0044d17469e3886b15a9f0675e1a1348d39ed49c",
   "artifacts": [
     {
       "mode": "mobile",
       "abi": "arm64_v8a",
       "packageName": "com.wuming.android.tv.publicedition.verification",
-      "url": "https://github.com/3togo/wuming-player/releases/download/v6.4.5-catalog-testing.3/mobile-arm64_v8a-202612197fa9.apk",
-      "sha256": "8684907e562fd8cd7264a0079cdaefd905fb77540fa7118273858ea96370a558",
+      "url": "https://github.com/3togo/wuming-player/releases/download/v6.4.5-catalog-testing.4/mobile-arm64_v8a-202612190044.apk",
+      "sha256": "6c4fb385c2e6f1d3bd64525ddb71212abfd918d8e35b4424aba7220c6b167108",
       "certificateSha256": "43835468ebb93b20aa34c1fc12775583f1b6b6280ff87826b0ef6b1425a1795b",
-      "size": 50837787,
-      "mirrors": [
-        "https://gitee.com/freetogo/TV-updates/releases/download/v6.4.5-catalog-testing.3/mobile-arm64_v8a-202612197fa9.apk"
-      ]
+      "size": 50837783
     },
     {
       "mode": "leanback",
       "abi": "arm64_v8a",
       "packageName": "com.wuming.android.tv.publicedition.verification",
-      "url": "https://github.com/3togo/wuming-player/releases/download/v6.4.5-catalog-testing.3/leanback-arm64_v8a-202612197fa9.apk",
-      "sha256": "65e60ba4e0f072664c34f9ead45aed6459c6ea3f52bd296c54c3da483e48d3b3",
+      "url": "https://github.com/3togo/wuming-player/releases/download/v6.4.5-catalog-testing.4/leanback-arm64_v8a-202612190044.apk",
+      "sha256": "873eaf2072c90a7a7b305a743fe55088fcac6d95803de9bff3a48378f82f195f",
       "certificateSha256": "43835468ebb93b20aa34c1fc12775583f1b6b6280ff87826b0ef6b1425a1795b",
-      "size": 51773881,
-      "mirrors": [
-        "https://gitee.com/freetogo/TV-updates/releases/download/v6.4.5-catalog-testing.3/leanback-arm64_v8a-202612197fa9.apk"
-      ]
+      "size": 51773881
     },
     {
       "mode": "leanback",
       "abi": "armeabi_v7a",
       "packageName": "com.wuming.android.tv.publicedition.verification",
-      "url": "https://github.com/3togo/wuming-player/releases/download/v6.4.5-catalog-testing.3/leanback-armeabi_v7a-202612197fa9.apk",
-      "sha256": "714c344eeda2900bc1c223ebe052d17c47f48371a3da50a4c2b248ecacc11035",
+      "url": "https://github.com/3togo/wuming-player/releases/download/v6.4.5-catalog-testing.4/leanback-armeabi_v7a-202612190044.apk",
+      "sha256": "6abfa1537c9fb5360aa26cf484fec89b22cc08c38e2c4c2d596a2225837d2d09",
       "certificateSha256": "43835468ebb93b20aa34c1fc12775583f1b6b6280ff87826b0ef6b1425a1795b",
-      "size": 47043241,
-      "mirrors": [
-        "https://gitee.com/freetogo/TV-updates/releases/download/v6.4.5-catalog-testing.3/leanback-armeabi_v7a-202612197fa9.apk"
-      ]
+      "size": 47043241
     }
   ]
 }
