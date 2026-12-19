@@ -168,7 +168,9 @@ class ConfigurationPanel(
             })
             add(JPanel(BorderLayout(8, 0)).apply {
                 border = BorderFactory.createEmptyBorder(6, 0, 0, 0)
-                add(JLabel("Built-in VOD source"), BorderLayout.WEST)
+                val catalogVersion = DesktopSourceCatalogs.version()
+                add(JLabel(if (catalogVersion == null) "Built-in VOD source"
+                    else "VOD source · Catalog version $catalogVersion"), BorderLayout.WEST)
                 add(depotVod, BorderLayout.CENTER)
                 add(JButton("Clear resource caches").apply {
                     toolTipText = "Clear downloaded data and catalogue caches; keep subscriptions, favorites, accounts and provider trust"

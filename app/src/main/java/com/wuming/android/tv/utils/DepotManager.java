@@ -332,6 +332,10 @@ public class DepotManager {
             }
         }
 
+        return loadBundledDepot(context);
+    }
+
+    public static JSONObject loadBundledDepot(Context context) {
         try {
             AssetManager assets = context.getApplicationContext().getAssets();
             try (InputStream is = assets.open("depot.json")) {

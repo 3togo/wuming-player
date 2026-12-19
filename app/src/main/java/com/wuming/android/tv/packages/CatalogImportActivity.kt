@@ -3,13 +3,16 @@ package com.wuming.android.tv.packages
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import com.wuming.android.tv.R
 import com.wuming.android.tv.utils.Task
 import com.wuming.android.tv.utils.TvAlertDialogBuilder
+import com.wuming.android.tv.utils.TvDialogFocus
 import com.wuming.tv.core.source.config.SourceCatalogPack
+import com.wuming.tv.core.source.config.SourceCatalogStore.Mode
 
 class CatalogImportActivity : AppCompatActivity() {
     private val picker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -44,20 +47,31 @@ class CatalogImportActivity : AppCompatActivity() {
             return
         }
         pending = uri
-        TvAlertDialogBuilder(this, R.style.DarkDialogStyle)
+        val choices = listOf(
+            R.string.source_catalog_replace to Mode.REPLACE,
+            R.string.source_catalog_replace_hide_built_ins to Mode.REPLACE_HIDE_BUILT_INS,
+            R.string.source_catalog_append to Mode.APPEND,
+            R.string.source_catalog_append_update to Mode.APPEND_UPDATE,
+        )
+        val dialog = TvAlertDialogBuilder(this, R.style.DarkDialogStyle)
             .setTitle(R.string.source_catalog_import)
-            .setMessage(R.string.source_catalog_confirm)
-            .setNegativeButton(android.R.string.cancel) { _, _ -> finish() }
-            .setPositiveButton(android.R.string.ok) { _, _ -> install(uri) }
+            .setItems(choices.map { getString(it.first) }.toTypedArray()) { _, position ->
+                install(uri, choices[position].second)
+            }
             .setOnCancelListener { finish() }
             .show()
+        dialog.window?.setLayout(minOf(resources.displayMetrics.widthPixels * 9 / 10,
+            resources.getDimensionPixelSize(R.dimen.vs_480)), WRAP_CONTENT)
+        TvDialogFocus.list(dialog)
     }
 
-    private fun install(uri: Uri) {
+    private fun install(uri: Uri, mode: Mode) {
         val context = applicationContext
         Task.execute {
             val installed = runCatching {
-                requireNotNull(context.contentResolver.openInputStream(uri)).use(AndroidSourceCatalogs.store(context)::install)
+                requireNotNull(context.contentResolver.openInputStream(uri)).use { input ->
+                    AndroidSourceCatalogs.store(context).install(input, mode)
+                }
             }.isSuccess
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread

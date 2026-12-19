@@ -98,6 +98,10 @@ open class DepotDialog private constructor(
     private fun initView(context: Context) {
         try {
             val depot = AndroidSourceCatalogs.depot(context)
+            val title = context.getString(R.string.setting_depot)
+            binding.title.text = AndroidSourceCatalogs.version(context)?.let { version ->
+                "$title · ${context.getString(R.string.source_catalog_version, version)}"
+            } ?: title
             val vodArray = depot.optJSONArray("vod")
             val liveArray = depot.optJSONArray("live")
             val sources = ArrayList<DepotManager.SourceInfo>()

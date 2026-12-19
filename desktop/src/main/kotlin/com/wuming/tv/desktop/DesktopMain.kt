@@ -4,6 +4,8 @@ import com.wuming.tv.desktop.ui.DesktopWindow
 import com.wuming.tv.desktop.ui.DesktopTvTheme
 import com.wuming.tv.desktop.diagnostics.DesktopLogging
 import com.wuming.tv.desktop.config.DesktopTvBoxConfigurationLoader
+import com.wuming.tv.desktop.config.DesktopSourceCatalogs
+import com.wuming.tv.core.source.config.SourceCatalogStore.Mode
 import com.wuming.tv.desktop.cloud.DesktopCloudAccounts
 import com.wuming.tv.core.runtime.js.GraalJsCatalogSourceExecutor
 import com.wuming.tv.core.runtime.jvmspider.JvmCatVodCatalogSourceExecutor
@@ -75,6 +77,7 @@ fun main(args: Array<String>) {
         return
     }
     val importCatalogIndex = args.indexOf("--import-source-catalog")
+    val catalogModeIndex = args.indexOf("--catalog-mode")
     val inspectPackagesIndex = args.indexOf("--inspect-packages")
     val inspectIndex = args.indexOf("--inspect-config")
     val testSourceIndex = args.indexOf("--test-js-source")
@@ -95,7 +98,7 @@ fun main(args: Array<String>) {
             println("  --lan-relay [--pair]  run the private LAN relay without a desktop window")
             println("  --smoke  verify generic-core integration without opening a window")
             println("  --log-directory  print the persistent diagnostic-log directory")
-            println("  --import-source-catalog PATH  install a data-only catalog for the next launch")
+            println("  --import-source-catalog PATH [--catalog-mode replace|replace-hide-built-ins|append|append-update]")
             println("  --inspect-packages PATH  inspect local package files without executing providers")
             println("  --inspect-config URL  locally decode and summarize a TVBox configuration")
             println("  --test-libvio [QUERY]  verify the built-in shared Libvio direct-play adapter")
@@ -114,8 +117,15 @@ fun main(args: Array<String>) {
 
         importCatalogIndex >= 0 -> {
             val path = requireNotNull(args.getOrNull(importCatalogIndex + 1)) { "Specify a source catalog file." }
-            java.io.File(path).inputStream().use(com.wuming.tv.desktop.config.DesktopSourceCatalogs.store::install)
-            println("Source catalog installed. Reopen the player to browse it.")
+            val mode = if (catalogModeIndex < 0) Mode.REPLACE else when (args.getOrNull(catalogModeIndex + 1)) {
+                "replace" -> Mode.REPLACE
+                "replace-hide-built-ins" -> Mode.REPLACE_HIDE_BUILT_INS
+                "append" -> Mode.APPEND
+                "append-update" -> Mode.APPEND_UPDATE
+                else -> error("Specify replace, replace-hide-built-ins, append, or append-update as the catalog mode.")
+            }
+            java.io.File(path).inputStream().use { DesktopSourceCatalogs.store.install(it, mode) }
+            println("Catalog version ${DesktopSourceCatalogs.version()} installed. Reopen the player to browse it.")
         }
 
         "--log-directory" in args -> println(DesktopLogging.directory)

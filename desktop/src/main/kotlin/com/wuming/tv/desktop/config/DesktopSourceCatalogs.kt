@@ -1,7 +1,9 @@
 package com.wuming.tv.desktop.config
 
+import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.wuming.tv.core.source.config.OfflineLinkCatalog
+import com.wuming.tv.core.source.config.OfflineLinkGroup
 import com.wuming.tv.core.source.config.SourceCatalogStore
 import java.io.File
 import java.io.InputStream
@@ -14,26 +16,35 @@ internal object DesktopSourceCatalogs {
         SourceCatalogStore(File(home, "wuming/source-catalog/catalog.json").toPath())
     }
 
-    private fun installed() = runCatching { store.installed() }.onFailure {
+    private fun installed() = runCatching { store.state() }.onFailure {
         Logger.getLogger("tvbox.source.catalog").warning("Could not read installed catalog")
     }.getOrNull()
 
     private fun resource(path: String) = javaClass.getResourceAsStream("/$path")
 
+    fun version(): String? = installed()?.catalog?.version
+
     fun depot(): InputStream? {
+        val current = installed()
+        if (current?.showBuiltIns == false)
+            return current.catalog.mergeDepot(JsonObject()).toString().byteInputStream()
         val bundled = resource("depot.json") ?: return null
-        val pack = installed() ?: return bundled
+        val pack = current?.catalog ?: return bundled
         val json = bundled.bufferedReader().use { JsonParser.parseReader(it).asJsonObject }
         return pack.mergeDepot(json).toString().byteInputStream()
     }
 
-    fun links() = resource("link_catalog.json")?.use { OfflineLinkCatalog.parse(it.readBytes()) }.orEmpty() +
-        installed()?.links.orEmpty()
+    fun links(): List<OfflineLinkGroup> {
+        val current = installed()
+        val bundled = if (current?.showBuiltIns == false) emptyList() else
+            resource("link_catalog.json")?.use { OfflineLinkCatalog.parse(it.readBytes()) }.orEmpty()
+        return bundled + current?.catalog?.links.orEmpty()
+    }
 
     fun playlist(location: String): ByteArray? {
         if (!location.startsWith("assets://live/")) return null
         val path = location.removePrefix("assets://")
         return resource(path)?.use { it.readBytes() }
-            ?: installed()?.takeIf { it.playlistPath == path }?.playlistText?.toByteArray()
+            ?: installed()?.catalog?.takeIf { it.playlistPath == path }?.playlistText?.toByteArray()
     }
 }
