@@ -128,6 +128,8 @@ public class SettingFragment extends BaseFragment implements ConfigCallback, Sit
 
     @Override
     protected void initEvent() {
+        mBinding.toolbar.setNavigationOnClickListener(view ->
+                requireActivity().getOnBackPressedDispatcher().onBackPressed());
         mBinding.vod.setOnClickListener(this::onVod);
         mBinding.doh.setOnClickListener(this::setDoh);
         mBinding.githubProxy.setOnClickListener(this::setGithubProxy);
