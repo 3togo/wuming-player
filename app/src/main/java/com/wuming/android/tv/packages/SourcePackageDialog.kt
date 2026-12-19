@@ -26,7 +26,19 @@ class SourcePackageDialog(private val activity: FragmentActivity, private val ch
         }
     }
 
-    fun open() = FileChooser.from(picker).show("application/zip")
+    private val catalog = activity.activityResultRegistry.register("source-catalog-${UUID.randomUUID()}",
+        ActivityResultContracts.StartActivityForResult()) { result ->
+        if (!closed && result.resultCode == android.app.Activity.RESULT_OK) changed()
+    }
+
+    fun open() {
+        show(builder().setTitle(R.string.source_import_title)
+            .setItems(intArrayOf(R.string.source_package_import, R.string.source_catalog_import)
+                .map(activity::getString).toTypedArray()) { _, index ->
+                if (index == 0) FileChooser.from(picker).show("application/zip")
+                else catalog.launch(android.content.Intent(activity, CatalogImportActivity::class.java))
+            }.setNegativeButton(android.R.string.cancel, null).create(), true)
+    }
 
     private fun builder() = TvAlertDialogBuilder(activity, R.style.DarkDialogStyle)
     private fun show(dialog: AlertDialog, list: Boolean = false) {
@@ -108,6 +120,7 @@ class SourcePackageDialog(private val activity: FragmentActivity, private val ch
         closed = true
         job?.close()
         picker.unregister()
+        catalog.unregister()
         activeDialog?.dismiss()
         activeDialog = null
     }

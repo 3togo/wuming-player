@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="updates_check_action">Check for updates</string>
+    <string name="updates_verification_unavailable">Updates are unavailable in the verification build.</string>
+</resources>

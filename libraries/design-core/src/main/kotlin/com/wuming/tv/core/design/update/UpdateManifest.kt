@@ -12,10 +12,19 @@ data class UpdateArtifact(
 )
 
 object UpdateManifest {
+    private const val GITEE_REPOSITORY = "freetogo/TV-updates"
+
+    @JvmStatic
+    fun giteeFeed(repository: String, channel: String): String? =
+        if (repository == "3togo/wuming-player" && channel == "verification")
+            "https://gitee.com/$GITEE_REPOSITORY/raw/catalog-testing/channels/verification.json"
+        else null
+
     @JvmStatic
     fun select(json: String, repository: String, channel: String, mode: String, abi: String,
                packageName: String, installedCode: Long): UpdateArtifact? {
-        require(channel == "debug" || channel == "release")
+        require(channel == "debug" || channel == "release" ||
+            (channel == "verification" && packageName.endsWith(".verification")))
         val root = runCatching { JsonParser.parseString(json).asJsonObject }.getOrNull()
             ?: throw IllegalArgumentException("Invalid update manifest JSON")
         require(root["schema"]?.asInt == 1 && root["channel"]?.asString == channel)
@@ -30,7 +39,7 @@ object UpdateManifest {
         val url = asset["url"]?.asString ?: throw IllegalArgumentException("Missing artifact URL")
         val urls = (listOf(url) + (asset["mirrors"]?.asJsonArray?.mapNotNull { runCatching { it.asString }.getOrNull() } ?: emptyList())).distinct()
         require(urls.size <= 2) { "Too many update mirrors" }
-        urls.forEach { validateUrl(it, repository) }
+        urls.forEach { validateUrl(it, repository, channel) }
         val digest = asset["sha256"]?.asString ?: throw IllegalArgumentException("Missing sha256")
         val certificate = asset["certificateSha256"]?.asString ?: throw IllegalArgumentException("Missing certificateSha256")
         require(digest.matches(Regex("[0-9a-f]{64}")) && certificate.matches(Regex("[0-9a-f]{64}")))
@@ -50,11 +59,12 @@ object UpdateManifest {
         return first.copy(url = urls.first(), urls = urls)
     }
 
-    private fun validateUrl(url: String, repository: String) {
+    private fun validateUrl(url: String, repository: String, channel: String) {
         val uri = URI(url)
         val trustedRepository = when (uri.host) {
             "github.com" -> repository
-            "gitee.com" -> if (repository == "3togo/TV-updates") "freetogo/TV-updates" else null
+            "gitee.com" -> if (repository == "3togo/TV-updates" || giteeFeed(repository, channel) != null)
+                GITEE_REPOSITORY else null
             else -> null
         }
         require(trustedRepository != null && uri.scheme == "https" && uri.port == -1 &&

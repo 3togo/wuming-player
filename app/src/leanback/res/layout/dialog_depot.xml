@@ -61,7 +61,8 @@
     <com.wuming.android.tv.ui.custom.CustomRecyclerView
         android:id="@+id/recycler"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="@dimen/vs_0"
+        android:layout_weight="1"
         android:layout_marginTop="@dimen/vs_8"
         android:fadeScrollbars="false"
         android:scrollbars="vertical"
@@ -82,7 +83,7 @@
             android:focusable="true"
             android:nextFocusUp="@id/recycler"
             android:nextFocusRight="@id/rollbackPackage"
-            android:text="@string/source_package_import"
+            android:text="@string/source_import_title"
             android:textSize="@dimen/font_label">
             <tag android:id="@id/tag_typography_role" android:value="label" />
         </com.google.android.material.button.MaterialButton>

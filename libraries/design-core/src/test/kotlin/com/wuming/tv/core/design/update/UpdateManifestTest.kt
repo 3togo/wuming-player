@@ -40,6 +40,46 @@ class UpdateManifestTest {
         assertThrows(IllegalArgumentException::class.java) { select(channel = "verification") }
     }
 
+    @Test fun verificationFeedRequiresTheVerificationPackage() {
+        val pkg = "com.wuming.android.tv.verification"
+        val json = JsonParser.parseString(manifest()).asJsonObject.apply {
+            addProperty("channel", "verification")
+            getAsJsonArray("artifacts")[0].asJsonObject.addProperty("packageName", pkg)
+        }.toString()
+        assertEquals(pkg, select(json, channel = "verification", pkg = pkg)!!.packageName)
+        assertNull(select(json, channel = "verification", pkg = pkg, code = 642))
+        assertThrows(IllegalArgumentException::class.java) { select(json, channel = "verification") }
+        assertThrows(IllegalArgumentException::class.java) { select(json, channel = "release", pkg = pkg) }
+    }
+
+    @Test fun publicVerificationAcceptsTheConfiguredGiteeMirror() {
+        val repository = "3togo/wuming-player"
+        val pkg = "com.wuming.android.tv.publicedition.verification"
+        val github = "https://github.com/$repository/releases/download/v664/mobile.apk"
+        val gitee = "https://gitee.com/freetogo/TV-updates/releases/download/v664/mobile.apk"
+        val root = JsonParser.parseString(manifest()).asJsonObject
+        val asset = root.getAsJsonArray("artifacts")[0].asJsonObject
+        asset.addProperty("packageName", pkg)
+        asset.addProperty("url", github)
+        val mirrors = com.google.gson.JsonArray()
+        mirrors.add(gitee)
+        asset.add("mirrors", mirrors)
+        root.addProperty("channel", "verification")
+        fun select(channel: String) = UpdateManifest.select(
+            root.toString(), repository, channel, "mobile", "arm64_v8a", pkg, 1
+        )
+
+        assertEquals(listOf(github, gitee), select("verification")!!.urls)
+        assertEquals("https://gitee.com/freetogo/TV-updates/raw/catalog-testing/channels/verification.json",
+            UpdateManifest.giteeFeed(repository, "verification"))
+        mirrors.set(0, com.google.gson.JsonPrimitive(gitee.replace("freetogo", "other")))
+        assertThrows(IllegalArgumentException::class.java) { select("verification") }
+        mirrors.set(0, com.google.gson.JsonPrimitive(gitee))
+        root.addProperty("channel", "release")
+        assertThrows(IllegalArgumentException::class.java) { select("release") }
+        assertNull(UpdateManifest.giteeFeed(repository, "release"))
+    }
+
     @Test fun rejectsUntrustedDownloadsAndMalformedDigests() {
         for (url in listOf("http://github.com/3togo/TV-updates/releases/download/v/a.apk",
             "https://github.com/other/repo/releases/download/v/a.apk",

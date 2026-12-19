@@ -533,7 +533,7 @@
   "supportingArtifacts": [
     {
       "path": "app/build.gradle",
-      "sha256": "267d0fbb62fa82ad7075ea1d268900dc6e1e80ff697f3a145a90172408e21275"
+      "sha256": "05e97f4c2afc9879b823d8644f3aa19610082e461f1537527fdc917ed0a0d619"
     },
     {
       "path": "app/src/androidTest/assets/cast-remux/README.md",

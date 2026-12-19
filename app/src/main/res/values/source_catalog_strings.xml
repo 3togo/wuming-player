@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="source_import_title">Import sources</string>
+    <string name="source_catalog_import">Import source catalog</string>
+    <string name="source_catalog_version">Catalog version %1$s</string>
+    <string name="source_catalog_replace">Replace imported catalog</string>
+    <string name="source_catalog_replace_hide_built_ins">Replace catalog and hide built-in sources</string>
+    <string name="source_catalog_append">Append missing entries</string>
+    <string name="source_catalog_append_update">Append missing entries and update matches</string>
+    <string name="source_catalog_installed">Source catalog installed</string>
+    <string name="source_catalog_invalid">Could not import the catalog. The previous catalog is still installed if you had one.</string>
+</resources>

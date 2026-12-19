@@ -98,6 +98,7 @@ public class SettingFragment extends BaseFragment implements ConfigCallback, Sit
         mBinding.liveUrl.setText(LiveConfig.getDesc());
         mBinding.wallUrl.setText(WallConfig.getDesc());
         mBinding.versionText.setText(BuildConfig.VERSION_NAME);
+        SettingsOperations.setToggleState(mBinding.updateText, AppSettings.getUpdate());
         SettingsOperations.setLinkRouteText(mBinding.linkRouteText);
 
         setDepotText();
@@ -151,6 +152,7 @@ public class SettingFragment extends BaseFragment implements ConfigCallback, Sit
         mBinding.desktopRelay.setOnClickListener(view -> com.wuming.android.tv.player.relay.DesktopRelayDialog.show(requireActivity()));
         mBinding.restore.setOnClickListener(this::onRestore);
         mBinding.version.setOnClickListener(this::onVersion);
+        mBinding.update.setOnClickListener(this::setUpdate);
         mBinding.vod.setOnLongClickListener(this::onVodEdit);
         mBinding.vodHome.setOnClickListener(this::onVodHome);
         mBinding.live.setOnLongClickListener(this::onLiveEdit);
@@ -300,6 +302,11 @@ public class SettingFragment extends BaseFragment implements ConfigCallback, Sit
 
     private void onPlayer(View view) {
         getRoot().change(2);
+    }
+
+    private void setUpdate(View view) {
+        AppSettings.putUpdate(!AppSettings.getUpdate());
+        SettingsOperations.setToggleState(mBinding.updateText, AppSettings.getUpdate());
     }
 
     private void onVersion(View view) {

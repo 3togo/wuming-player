@@ -832,6 +832,38 @@
 
             <androidx.appcompat.widget.LinearLayoutCompat
                 android:tag="settings-row"
+                android:id="@+id/update"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/vs_16"
+                android:background="@drawable/shape_item"
+                android:orientation="horizontal">
+
+                <com.google.android.material.textview.MaterialTextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="@dimen/vs_16"
+                    android:text="@string/setting_update"
+                    android:textColor="?attr/appOnBackground"
+                    android:textSize="@dimen/font_body" >
+                    <tag android:id="@id/tag_typography_role" android:value="body" />
+                </com.google.android.material.textview.MaterialTextView>
+
+                <com.google.android.material.textview.MaterialTextView
+                    android:id="@+id/updateText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="end"
+                    android:textColor="?attr/appOnBackground"
+                    android:textSize="@dimen/font_body"
+                    tools:text="On" >
+                    <tag android:id="@id/tag_typography_role" android:value="body" />
+                </com.google.android.material.textview.MaterialTextView>
+
+            </androidx.appcompat.widget.LinearLayoutCompat>
+
+            <androidx.appcompat.widget.LinearLayoutCompat
+                android:tag="settings-row"
                 android:id="@+id/version"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -843,7 +875,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="@dimen/vs_16"
-                    android:text="@string/setting_version"
+                    android:text="@string/updates_check_action"
                     android:textColor="?attr/appOnBackground"
                     android:textSize="@dimen/font_body" >
                     <tag android:id="@id/tag_typography_role" android:value="body" />

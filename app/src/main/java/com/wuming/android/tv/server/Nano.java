@@ -1,5 +1,6 @@
 package com.wuming.android.tv.server;
 
+import com.wuming.android.tv.App;
 import com.wuming.android.tv.api.config.LiveConfig;
 import com.wuming.android.tv.ProductCore;
 import com.wuming.android.tv.bean.Device;
@@ -160,6 +161,7 @@ public class Nano extends NanoHTTPD {
         try {
             if (path.isEmpty()) path = INDEX;
             InputStream stream = Asset.open(path);
+            if (stream == null) stream = com.wuming.android.tv.packages.AndroidSourceCatalogs.playlist(App.get(), path);
             return newFixedLengthResponse(Response.Status.OK, getMimeTypeForFile(path), stream, stream.available());
         } catch (Exception e) {
             return newFixedLengthResponse(Response.Status.NOT_FOUND, MIME_HTML, null, 0);

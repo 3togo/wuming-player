@@ -88,6 +88,10 @@
                 android:value="androidx.startup" />
         </provider>
 
+        <activity
+            android:name=".packages.CatalogImportActivity"
+            android:exported="true" />
+
         <activity android:name=".ui.activity.DatabaseRecoveryActivity"
             android:exported="false"
             android:process=":error_activity"

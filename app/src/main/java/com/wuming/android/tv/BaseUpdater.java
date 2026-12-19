@@ -56,8 +56,6 @@ public abstract class BaseUpdater implements Download.Callback, DefaultLifecycle
 
     public BaseUpdater force() {
         forced = true;
-        Notify.show(R.string.update_check);
-        AppSettings.putUpdate(true);
         return this;
     }
 
@@ -67,7 +65,12 @@ public abstract class BaseUpdater implements Download.Callback, DefaultLifecycle
     }
 
     public void start(Activity activity) {
-        if (!AppSettings.getUpdate() || BuildConfig.BUILD_TYPE.equals("verification")) return;
+        if (BuildConfig.BUILD_TYPE.equals("verification") && !BuildConfig.VERIFICATION_UPDATES) {
+            if (forced) Notify.show(R.string.updates_verification_unavailable);
+            return;
+        }
+        if (!forced && !AppSettings.getUpdate()) return;
+        if (forced) Notify.show(R.string.update_check);
         // Home activities may be recreated for configuration changes or task
         // navigation. Automatic update metadata only needs one fetch per app
         // process; explicit checks from Settings always remain available.

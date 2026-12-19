@@ -1127,7 +1127,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="@dimen/vs_16"
-                    android:text="@string/setting_version"
+                    android:text="@string/updates_check_action"
                     android:textColor="?attr/appOnBackground"
                     android:textSize="@dimen/font_title" >
                     <tag android:id="@id/tag_typography_role" android:value="title" />

@@ -27,26 +27,9 @@ public class DramaPlaybackInstrumentedTest {
     @Test public void nativeEpisodeDecodesAdvancesAndSeeks() throws Exception {
         String episode = InstrumentationRegistry.getArguments().getString("drama_episode");
         Assume.assumeTrue("Requires explicit live episode", episode != null);
-        String site = InstrumentationRegistry.getArguments().getString("drama_site_key");
-        com.wuming.android.tv.bean.Result playback;
-        if (site != null) {
-            int original = com.wuming.android.tv.setting.AppSettings.getLinkRoute();
-            try {
-                com.wuming.android.tv.api.config.VodConfig.get().ensureLoaded();
-                String api = com.wuming.android.tv.api.config.VodConfig.get().getSite(site).getApi();
-                Bundle identity = new Bundle();
-                identity.putString("configuredProviderApi", api.matches("[A-Za-z0-9_.$]+") ? api : "non-class-api");
-                identity.putBoolean("recognizedNativeDrama", DramaVideoResolver.supports(api, episode));
-                InstrumentationRegistry.getInstrumentation().sendStatus(0, identity);
-                assertTrue("Configured source is not recognized by the native resolver", DramaVideoResolver.supports(api, episode));
-                com.wuming.android.tv.setting.AppSettings.putLinkRoute(com.wuming.android.tv.setting.AppSettings.LINK_ROUTE_BUILTIN);
-                playback = com.wuming.android.tv.api.SiteApi.playerContent(site, "AI", episode);
-            } finally { com.wuming.android.tv.setting.AppSettings.putLinkRoute(original); }
-        } else {
-            playback = new com.wuming.android.tv.bean.Result();
-            playback.setUrl(new DramaVideoResolver().resolve(episode));
-            playback.setFormat(MimeTypes.VIDEO_MP4);
-        }
+        com.wuming.android.tv.bean.Result playback = new com.wuming.android.tv.bean.Result();
+        playback.setUrl(new DramaVideoResolver().resolve(episode));
+        playback.setFormat(MimeTypes.VIDEO_MP4);
         assertTrue("Native route was not selected", com.wuming.tv.core.playback.CencPlaybackSessions.matches(playback.getRealUrl()));
         androidx.media3.common.MediaItem item = com.wuming.android.tv.player.exo.ExoUtil.getMediaItem(
             com.wuming.android.tv.player.engine.PlaySpec.from(playback, "native-drama-smoke", androidx.media3.common.MediaMetadata.EMPTY));

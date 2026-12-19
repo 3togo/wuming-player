@@ -5,26 +5,95 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.Strictness
+import com.wuming.tv.core.base.Digests
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.net.URI
 
 /** A catalog update is data only. Directories, provider code and player settings are outside the format. */
 class SourceCatalogPack private constructor(
-    private val depot: JsonObject,
+    private val root: JsonObject,
+    val version: String,
     val links: List<OfflineLinkGroup>,
     val playlistPath: String,
     val playlistText: String,
 ) {
-    fun mergeDepot(existing: JsonObject): JsonObject = existing.deepCopy().apply {
+    fun mergeDepot(existing: JsonObject, hiddenDefaults: JsonObject? = null): JsonObject = existing.deepCopy().apply {
         for (kind in kinds) {
-            val rows = get(kind)?.takeIf(JsonElement::isJsonArray)?.asJsonArray ?: JsonArray()
-            val urls = rows.mapNotNull { row -> row.takeIf(JsonElement::isJsonObject)?.asJsonObject?.get("url")
-                ?.takeIf(JsonElement::isJsonPrimitive)?.asString }.toMutableSet()
-            for (source in depot.getAsJsonArray(kind)) {
-                if (urls.add(source.asJsonObject.get("url").asString)) rows.add(source.deepCopy())
+            val hidden = hiddenDefaults?.rows(kind)?.mapNotNull(::url)?.toSet().orEmpty()
+            val existingRows = rows(kind)
+            val filtered = JsonArray().apply { existingRows.forEach { if (url(it) !in hidden) add(it) } }
+            add(kind, mergeRows(filtered, root.depot().rows(kind), false, ::url))
+        }
+    }
+
+    internal fun append(incoming: SourceCatalogPack, updateMatches: Boolean): ByteArray? {
+        val merged = root.deepCopy()
+        for (kind in kinds) {
+            val newRows = incoming.root.depot().rows(kind).deepCopy()
+            if (kind == "live" && playlistPath != incoming.playlistPath) {
+                newRows.filter { url(it) == "assets://${incoming.playlistPath}" }.forEach {
+                    it.asJsonObject.addProperty("url", "assets://$playlistPath")
+                }
             }
-            add(kind, rows)
+            merged.depot().add(kind, mergeRows(root.depot().rows(kind), newRows, updateMatches, ::url))
+        }
+        appendLinks(merged.getAsJsonObject("links").rows("groups"),
+            incoming.root.getAsJsonObject("links").rows("groups"), updateMatches)
+
+        val currentChannels = channels(playlistText)
+        val combined = currentChannels.toMutableList()
+        val offsets = mutableMapOf<String, Int>()
+        currentChannels.forEachIndexed { index, channel -> offsets.putIfAbsent(channel[1], index) }
+        for (channel in channels(incoming.playlistText)) {
+            val index = offsets[channel[1]]
+            if (index == null) {
+                offsets[channel[1]] = combined.size
+                combined.add(channel)
+            } else if (updateMatches) {
+                combined[index] = channel
+            }
+        }
+        if (combined != currentChannels) {
+            val header = playlistLines(playlistText).first()
+            val text = (listOf(header) + combined.flatten()).joinToString("\n")
+            merged.getAsJsonObject("playlist").addProperty("text", text)
+        }
+        if (merged == root) return null
+        val bytes = merged.toString().toByteArray(Charsets.UTF_8)
+        return read(bytes.inputStream()).first
+    }
+
+    private fun appendLinks(groups: JsonArray, incoming: JsonArray, updateMatches: Boolean) {
+        val buckets = mutableMapOf<Pair<String, String>, JsonArray>()
+        val entries = mutableMapOf<Pair<String, String>, Pair<JsonArray, Int>>()
+        for (value in groups) {
+            val group = value.asJsonObject
+            val kind = group.get("kind").asString
+            val rows = group.rows("entries")
+            buckets.putIfAbsent(kind to group.linkGroupName(), rows)
+            rows.forEachIndexed { index, row ->
+                entries.putIfAbsent(kind to requireNotNull(url(row)).trim(), rows to index)
+            }
+        }
+        for (value in incoming) {
+            val group = value.asJsonObject
+            val kind = group.get("kind").asString
+            for (row in group.rows("entries")) {
+                val identity = kind to requireNotNull(url(row)).trim()
+                val match = entries[identity]
+                if (match == null) {
+                    val rows = buckets.getOrPut(kind to group.linkGroupName()) {
+                        JsonArray().also { newRows ->
+                            groups.add(group.deepCopy().apply { add("entries", newRows) })
+                        }
+                    }
+                    entries[identity] = rows to rows.size()
+                    rows.add(row.deepCopy())
+                } else if (updateMatches) {
+                    match.first.set(match.second, row.deepCopy())
+                }
+            }
         }
     }
 
@@ -53,7 +122,7 @@ class SourceCatalogPack private constructor(
             val path = playlist.string("path")
             val text = playlist.string("text")
             require(playlist.keySet() == setOf("path", "text") && path.matches(playlistFile)) { "Invalid catalog playlist path." }
-            val lines = text.lineSequence().map(String::trim).filter(String::isNotEmpty).toList()
+            val lines = playlistLines(text)
             val channels = lines.drop(1).chunked(2)
             val header = lines.firstOrNull()?.substringBefore(' ')
             require(header == "#EXTM3U" && channels.isNotEmpty() && channels.all {
@@ -78,7 +147,39 @@ class SourceCatalogPack private constructor(
             require(links.isNotEmpty() && groups.size() == links.size && groups.zip(links).all { (raw, parsed) ->
                 raw.asJsonObject.getAsJsonArray("entries").size() == parsed.entries.size
             }) { "Invalid offline catalog links." }
-            return bytes to SourceCatalogPack(depot, links, path, text)
+            return bytes to SourceCatalogPack(root, Digests.sha256Hex(bytes).take(12), links, path, text)
+        }
+
+        private fun playlistLines(text: String): List<String> =
+            text.lineSequence().map(String::trim).filter(String::isNotEmpty).toList()
+
+        private fun channels(text: String): List<List<String>> = playlistLines(text).drop(1).chunked(2)
+
+        private fun JsonObject.depot(): JsonObject = getAsJsonObject("depot")
+
+        private fun JsonObject.rows(key: String): JsonArray =
+            get(key)?.takeIf(JsonElement::isJsonArray)?.asJsonArray ?: JsonArray()
+
+        private fun JsonObject.linkGroupName(): String =
+            get("name")?.takeIf(JsonElement::isJsonPrimitive)?.asString?.trim().orEmpty()
+
+        private fun url(row: JsonElement): String? = row.takeIf(JsonElement::isJsonObject)?.asJsonObject?.get("url")
+            ?.takeIf(JsonElement::isJsonPrimitive)?.asString
+
+        private fun mergeRows(existing: JsonArray, incoming: JsonArray, updateMatches: Boolean,
+                              key: (JsonElement) -> String?): JsonArray = existing.deepCopy().apply {
+            val offsets = mutableMapOf<String, Int>()
+            forEachIndexed { index, row -> key(row)?.let { offsets.putIfAbsent(it, index) } }
+            for (row in incoming) {
+                val identity = key(row) ?: continue
+                val index = offsets[identity]
+                if (index == null) {
+                    offsets[identity] = size()
+                    add(row.deepCopy())
+                } else if (updateMatches) {
+                    set(index, row.deepCopy())
+                }
+            }
         }
 
         private fun JsonObject.string(key: String): String {
