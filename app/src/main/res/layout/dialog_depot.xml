@@ -55,42 +55,51 @@
     <com.wuming.android.tv.ui.custom.CustomRecyclerView
         android:id="@+id/recycler"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="@dimen/vs_0"
+        android:layout_weight="1"
         android:layout_marginTop="@dimen/vs_8"
         android:fadeScrollbars="false"
         android:scrollbars="vertical"
         app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
         app:maxHeight="@dimen/vs_376" />
 
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/importPackage"
-        android:layout_width="wrap_content"
+    <LinearLayout
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:focusable="true"
-        android:text="@string/source_package_import"
-        android:textSize="@dimen/font_label">
-        <tag android:id="@id/tag_typography_role" android:value="label" />
-    </com.google.android.material.button.MaterialButton>
+        android:layout_marginTop="@dimen/vs_4"
+        android:orientation="horizontal">
 
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/rollbackPackage"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:focusable="true"
-        android:text="@string/source_package_rollback"
-        android:textSize="@dimen/font_label">
-        <tag android:id="@id/tag_typography_role" android:value="label" />
-    </com.google.android.material.button.MaterialButton>
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/importPackage"
+            android:layout_width="@dimen/vs_0"
+            android:layout_weight="1"
+            android:layout_height="wrap_content"
+            android:focusable="true"
+            android:text="@string/source_import_title"
+            android:textSize="@dimen/font_label">
+            <tag android:id="@id/tag_typography_role" android:value="label" />
+        </com.google.android.material.button.MaterialButton>
 
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/close"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="end"
-        android:layout_marginTop="@dimen/vs_8"
-        android:text="@android:string/cancel"
-        android:textSize="@dimen/font_label">
-        <tag android:id="@id/tag_typography_role" android:value="label" />
-    </com.google.android.material.button.MaterialButton>
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/rollbackPackage"
+            android:layout_width="@dimen/vs_0"
+            android:layout_weight="1"
+            android:layout_height="wrap_content"
+            android:focusable="true"
+            android:text="@string/source_package_rollback"
+            android:textSize="@dimen/font_label">
+            <tag android:id="@id/tag_typography_role" android:value="label" />
+        </com.google.android.material.button.MaterialButton>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/close"
+            android:layout_width="@dimen/vs_0"
+            android:layout_weight="1"
+            android:layout_height="wrap_content"
+            android:text="@android:string/cancel"
+            android:textSize="@dimen/font_label">
+            <tag android:id="@id/tag_typography_role" android:value="label" />
+        </com.google.android.material.button.MaterialButton>
+    </LinearLayout>
 
 </androidx.appcompat.widget.LinearLayoutCompat>

@@ -1,6 +1,7 @@
 package com.wuming.tv.desktop.live
 
 import com.wuming.tv.core.live.LivePlaylist
+import com.wuming.tv.desktop.config.DesktopSourceCatalogs
 import com.wuming.tv.core.live.LivePlaylistParser
 import com.wuming.tv.core.live.LivePlaylistEncoding
 import com.wuming.tv.desktop.net.DesktopResourceCancellation
@@ -29,7 +30,7 @@ class DesktopLivePlaylistLoader internal constructor(
         candidates.forEachIndexed { index, candidate ->
             cancellation?.check()
             try {
-                val bytes = loadResource?.invoke(candidate) ?: ResourceDiskCache.playlists.load(
+                val bytes = loadResource?.invoke(candidate) ?: DesktopSourceCatalogs.playlist(candidate) ?: ResourceDiskCache.playlists.load(
                     candidate, forceRefresh = forceRefresh, cancellation = cancellation,
                 ) { content ->
                     LivePlaylistParser.parse(LivePlaylistEncoding.decode(content), candidate)

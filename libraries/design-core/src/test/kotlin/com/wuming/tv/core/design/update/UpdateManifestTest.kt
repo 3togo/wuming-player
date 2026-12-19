@@ -40,6 +40,18 @@ class UpdateManifestTest {
         assertThrows(IllegalArgumentException::class.java) { select(channel = "verification") }
     }
 
+    @Test fun verificationFeedRequiresTheVerificationPackage() {
+        val pkg = "com.wuming.android.tv.verification"
+        val json = JsonParser.parseString(manifest()).asJsonObject.apply {
+            addProperty("channel", "verification")
+            getAsJsonArray("artifacts")[0].asJsonObject.addProperty("packageName", pkg)
+        }.toString()
+        assertEquals(pkg, select(json, channel = "verification", pkg = pkg)!!.packageName)
+        assertNull(select(json, channel = "verification", pkg = pkg, code = 642))
+        assertThrows(IllegalArgumentException::class.java) { select(json, channel = "verification") }
+        assertThrows(IllegalArgumentException::class.java) { select(json, channel = "release", pkg = pkg) }
+    }
+
     @Test fun rejectsUntrustedDownloadsAndMalformedDigests() {
         for (url in listOf("http://github.com/3togo/TV-updates/releases/download/v/a.apk",
             "https://github.com/other/repo/releases/download/v/a.apk",

@@ -1,6 +1,6 @@
 package com.wuming.tv.desktop.ui
 
-import com.wuming.tv.core.source.config.OfflineLinkCatalog
+import com.wuming.tv.desktop.config.DesktopSourceCatalogs
 import com.wuming.tv.core.source.config.ProtectedSourceUrl
 import com.wuming.tv.core.source.config.SourceBrowser
 import com.wuming.tv.core.source.config.SourceBrowserEntry
@@ -24,9 +24,7 @@ import javax.swing.event.DocumentListener
 internal object DesktopOfflineLinkPicker {
     fun choose(parent: Component, kind: SourceKind,
                curated: List<SourceBrowserEntry>): SourceBrowserEntry? {
-        val bytes = javaClass.getResourceAsStream("/link_catalog.json")?.use { it.readBytes() }
-            ?: throw IllegalStateException("Bundled link catalog is missing.")
-        val screened = OfflineLinkCatalog.parse(bytes).filter { it.kind == kind.name.lowercase() }
+        val screened = DesktopSourceCatalogs.links().filter { it.kind == kind.name.lowercase() }
             .flatMap { group -> group.entries.map { entry ->
                 SourceBrowserEntry(entry.name, entry.url, kind, SourceOrigin.SCREENED, entry.warehouse)
             } }

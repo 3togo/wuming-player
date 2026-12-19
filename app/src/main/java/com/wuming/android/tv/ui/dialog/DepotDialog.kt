@@ -23,7 +23,7 @@ import com.wuming.android.tv.utils.TvDialogFocus
 import com.wuming.android.tv.utils.Util
 import com.wuming.tv.core.source.config.TvBoxWarehouse
 import com.wuming.tv.core.source.config.TvBoxWarehouseChild
-import com.wuming.tv.core.source.config.OfflineLinkCatalog
+import com.wuming.android.tv.packages.AndroidSourceCatalogs
 import com.wuming.tv.core.source.config.SourceBrowser
 import com.wuming.tv.core.source.config.SourceBrowserEntry
 import com.wuming.tv.core.source.config.SourceKind
@@ -97,7 +97,7 @@ open class DepotDialog private constructor(
 
     private fun initView(context: Context) {
         try {
-            val depot = DepotManager.loadDepot(context)
+            val depot = AndroidSourceCatalogs.depot(context)
             val vodArray = depot.optJSONArray("vod")
             val liveArray = depot.optJSONArray("live")
             val sources = ArrayList<DepotManager.SourceInfo>()
@@ -178,7 +178,7 @@ open class DepotDialog private constructor(
                     info.url in warehouseUrls)
             }
             val screened = runCatching {
-                context.assets.open("link_catalog.json").use { OfflineLinkCatalog.parse(it.readBytes()) }
+                AndroidSourceCatalogs.links(context)
             }.getOrDefault(emptyList()).flatMap { group ->
                 group.entries.map { entry ->
                     val warehouse = entry.warehouse || TvBoxWarehouse.isLikelyIndex(entry.name, false)

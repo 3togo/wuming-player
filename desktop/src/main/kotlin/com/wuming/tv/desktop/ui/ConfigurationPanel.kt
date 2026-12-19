@@ -20,7 +20,7 @@ import com.wuming.tv.desktop.config.DesktopDepotSource
 import com.wuming.tv.core.source.config.SourceBrowserEntry
 import com.wuming.tv.core.source.config.SourceKind
 import com.wuming.tv.core.source.config.SourceOrigin
-import com.wuming.tv.core.source.config.OfflineLinkCatalog
+import com.wuming.tv.desktop.config.DesktopSourceCatalogs
 import com.wuming.tv.core.source.config.ProtectedSourceUrl
 import com.wuming.tv.desktop.config.DesktopDepotVodStore
 import com.wuming.tv.desktop.config.DesktopStartupConfiguration
@@ -65,7 +65,7 @@ class ConfigurationPanel(
     private val guardedActivator: GuardedSourceActivator = GuardedSourceActivator(),
     private val onStartupStatus: (String) -> Unit = {},
     private val startupRetryDelaysMillis: List<Int> = listOf(2_000, 5_000),
-    private val depot: DesktopDepot = DesktopDepot.load(),
+    private val depot: DesktopDepot = DesktopDepot.load(DesktopSourceCatalogs::depot),
     private val onApprovalRequired: (() -> Unit) -> Unit = {},
     private val onSourcesRestored: (List<CatalogSourceExecutor>) -> Unit = onGuardedEnabled,
     private val onSpiderEnabled: (CatalogSourceExecutor) -> Unit = { onGuardedEnabled(listOf(it)) },
@@ -233,8 +233,7 @@ class ConfigurationPanel(
             return
         }
         val screened = runCatching {
-            javaClass.getResourceAsStream("/link_catalog.json")?.use { OfflineLinkCatalog.parse(it.readBytes()) }
-                .orEmpty().flatMap { it.entries }
+            DesktopSourceCatalogs.links().flatMap { it.entries }
         }.getOrDefault(emptyList())
         screened.firstOrNull { it.url == current }?.let { bundledLocation.select(it.url, it.name) }
     }

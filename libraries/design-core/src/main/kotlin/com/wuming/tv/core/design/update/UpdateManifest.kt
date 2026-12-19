@@ -15,7 +15,8 @@ object UpdateManifest {
     @JvmStatic
     fun select(json: String, repository: String, channel: String, mode: String, abi: String,
                packageName: String, installedCode: Long): UpdateArtifact? {
-        require(channel == "debug" || channel == "release")
+        require(channel == "debug" || channel == "release" ||
+            (channel == "verification" && packageName.endsWith(".verification")))
         val root = runCatching { JsonParser.parseString(json).asJsonObject }.getOrNull()
             ?: throw IllegalArgumentException("Invalid update manifest JSON")
         require(root["schema"]?.asInt == 1 && root["channel"]?.asString == channel)

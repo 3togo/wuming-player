@@ -49,7 +49,7 @@ class LiveTvPanel(
     private val library: com.wuming.tv.core.live.LiveLibraryPolicy = com.wuming.tv.core.live.LiveLibraryPolicy(com.wuming.tv.desktop.live.DesktopLiveLibraryStore()),
 ) : JPanel(BorderLayout(8, 10)), AutoCloseable {
     private val logger = Logger.getLogger("tvbox.ui.live")
-    private val depotLives = DesktopDepot.load().live
+    private val depotLives = DesktopDepot.load(com.wuming.tv.desktop.config.DesktopSourceCatalogs::depot).live
     private val repeatRequests = RepeatRequestGate()
 
     private val location = JTextField()

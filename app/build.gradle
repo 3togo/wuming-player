@@ -89,6 +89,7 @@ android {
         versionCode updateSettings.versionCode as int
         versionName "${updateSettings.versionName}(${versionStamp})"
         buildConfigField "String", "UPDATE_REPOSITORY", groovy.json.JsonOutput.toJson(updateSettings.repository)
+        buildConfigField "boolean", "VERIFICATION_UPDATES", "false"
         javaCompileOptions {
             annotationProcessorOptions {
                 arguments = ["eventBusIndex": "com.wuming.android.tv.event.EventIndex"]
@@ -147,6 +148,8 @@ android {
         verification {
             initWith debug
             applicationIdSuffix ".verification"
+            buildConfigField "boolean", "VERIFICATION_UPDATES",
+                    providers.gradleProperty("wumingVerificationUpdates").orElse("false").get().toBoolean().toString()
             matchingFallbacks = ['debug']
             manifestPlaceholders["settingActivityDebugExported"] = "true"
         }

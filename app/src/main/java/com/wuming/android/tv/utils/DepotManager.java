@@ -108,7 +108,7 @@ public class DepotManager {
 
     public static DepotInfo getDepotInfo(Context context) {
         try {
-            JSONObject obj = loadDepot(context.getApplicationContext());
+            JSONObject obj = com.wuming.android.tv.packages.AndroidSourceCatalogs.depot(context.getApplicationContext());
             JSONArray vodArray = obj.optJSONArray("vod");
             JSONArray liveArray = obj.optJSONArray("live");
             int vodCount = vodArray != null ? vodArray.length() : 0;

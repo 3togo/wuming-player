@@ -74,6 +74,7 @@ fun main(args: Array<String>) {
         } finally { executor.cancel() }
         return
     }
+    val importCatalogIndex = args.indexOf("--import-source-catalog")
     val inspectPackagesIndex = args.indexOf("--inspect-packages")
     val inspectIndex = args.indexOf("--inspect-config")
     val testSourceIndex = args.indexOf("--test-js-source")
@@ -94,6 +95,7 @@ fun main(args: Array<String>) {
             println("  --lan-relay [--pair]  run the private LAN relay without a desktop window")
             println("  --smoke  verify generic-core integration without opening a window")
             println("  --log-directory  print the persistent diagnostic-log directory")
+            println("  --import-source-catalog PATH  install a data-only catalog for the next launch")
             println("  --inspect-packages PATH  inspect local package files without executing providers")
             println("  --inspect-config URL  locally decode and summarize a TVBox configuration")
             println("  --test-libvio [QUERY]  verify the built-in shared Libvio direct-play adapter")
@@ -108,6 +110,12 @@ fun main(args: Array<String>) {
             println("  --test-cloud-login [PROVIDER_ID]  create and poll redacted cloud QR challenges without opening the GUI")
             println("  --analyze-plugins [OUTPUT_DIR]  download all depot.json plugins, analyze them, and generate an OpenDrive robustness report")
             println("  --scan-proxy [--apply]  probe GitHub proxy mirrors and report the fastest; --apply saves it")
+        }
+
+        importCatalogIndex >= 0 -> {
+            val path = requireNotNull(args.getOrNull(importCatalogIndex + 1)) { "Specify a source catalog file." }
+            java.io.File(path).inputStream().use(com.wuming.tv.desktop.config.DesktopSourceCatalogs.store::install)
+            println("Source catalog installed. Reopen the player to browse it.")
         }
 
         "--log-directory" in args -> println(DesktopLogging.directory)

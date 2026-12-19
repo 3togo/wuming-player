@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="source_import_title">Import sources</string>
+    <string name="source_catalog_import">Import source catalog</string>
+    <string name="source_catalog_confirm">Install this catalog for browsing and playback? The import keeps your current source selection, saved settings, history, and sign-ins.</string>
+    <string name="source_catalog_installed">Source catalog installed</string>
+    <string name="source_catalog_invalid">Could not import the catalog. The previous catalog is still installed if you had one.</string>
+</resources>

@@ -104,6 +104,16 @@ against both the manifest and installed application. Android still performs
 its own installation verification and requests user installation approval.
 The separate `.verification` application never updates into the normal package.
 
+On phone and TV, **Settings → Auto update** controls checks at startup.
+**Check for updates** runs a one-time check and preserves that preference.
+
+Published testing APKs can opt into `channels/verification.json` on the
+`release/catalog-testing` branch through
+`-PwumingVerificationUpdates=true`. This feed is for the `.verification`
+package and has its own version and signer. Normal verification builds keep
+update checking disabled. Publish and verify all testing APK assets before
+advancing this feed.
+
 ## Bootstrap limitation
 
 Previously installed builds hard-code FongMi's update endpoint. They require
