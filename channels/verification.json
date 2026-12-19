@@ -13,7 +13,10 @@
       "url": "https://github.com/3togo/wuming-player/releases/download/v6.4.5-catalog-testing.4/mobile-arm64_v8a-202612190044.apk",
       "sha256": "6c4fb385c2e6f1d3bd64525ddb71212abfd918d8e35b4424aba7220c6b167108",
       "certificateSha256": "43835468ebb93b20aa34c1fc12775583f1b6b6280ff87826b0ef6b1425a1795b",
-      "size": 50837783
+      "size": 50837783,
+      "mirrors": [
+        "https://gitee.com/freetogo/TV-updates/releases/download/v6.4.5-catalog-testing.4/mobile-arm64_v8a-202612190044.apk"
+      ]
     },
     {
       "mode": "leanback",
@@ -22,7 +25,10 @@
       "url": "https://github.com/3togo/wuming-player/releases/download/v6.4.5-catalog-testing.4/leanback-arm64_v8a-202612190044.apk",
       "sha256": "873eaf2072c90a7a7b305a743fe55088fcac6d95803de9bff3a48378f82f195f",
       "certificateSha256": "43835468ebb93b20aa34c1fc12775583f1b6b6280ff87826b0ef6b1425a1795b",
-      "size": 51773881
+      "size": 51773881,
+      "mirrors": [
+        "https://gitee.com/freetogo/TV-updates/releases/download/v6.4.5-catalog-testing.4/leanback-arm64_v8a-202612190044.apk"
+      ]
     },
     {
       "mode": "leanback",
@@ -31,7 +37,10 @@
       "url": "https://github.com/3togo/wuming-player/releases/download/v6.4.5-catalog-testing.4/leanback-armeabi_v7a-202612190044.apk",
       "sha256": "6abfa1537c9fb5360aa26cf484fec89b22cc08c38e2c4c2d596a2225837d2d09",
       "certificateSha256": "43835468ebb93b20aa34c1fc12775583f1b6b6280ff87826b0ef6b1425a1795b",
-      "size": 47043241
+      "size": 47043241,
+      "mirrors": [
+        "https://gitee.com/freetogo/TV-updates/releases/download/v6.4.5-catalog-testing.4/leanback-armeabi_v7a-202612190044.apk"
+      ]
     }
   ]
 }
