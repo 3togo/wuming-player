@@ -4,6 +4,7 @@ import android.content.ContentResolver
 import android.net.Uri
 import com.wuming.tv.core.cloud.CredentialBackupCodec
 import com.wuming.tv.core.cloud.CredentialBackupFiles
+import com.wuming.tv.core.cloud.CredentialBackupScope
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
@@ -39,10 +40,11 @@ object AccountCredentialBackup {
     }
 
     @JvmStatic
+    @JvmOverloads
     @Throws(Exception::class)
-    fun exportTo(resolver: ContentResolver, uri: Uri, passphrase: CharArray?): Int {
+    fun exportTo(resolver: ContentResolver, uri: Uri, passphrase: CharArray?, scope: CredentialBackupScope? = null): Int {
         try {
-            val values = AccountCredentialBackupState.capture()
+            val values = AccountCredentialBackupState.capture(scope)
             val count = AccountCredentialBackupState.credentialCount(values)
             // An archive without credentials would restore nothing yet still erase every
             // saved login, so an empty capture is never written.
@@ -62,8 +64,9 @@ object AccountCredentialBackup {
     }
 
     @JvmStatic
+    @JvmOverloads
     @Throws(Exception::class)
-    fun importFrom(resolver: ContentResolver, uri: Uri, passphrase: CharArray?): Int {
+    fun importFrom(resolver: ContentResolver, uri: Uri, passphrase: CharArray?, scope: CredentialBackupScope? = null): Int {
         try {
             val encoded: ByteArray = try {
                 readBounded(resolver, uri)
@@ -81,11 +84,11 @@ object AccountCredentialBackup {
             } finally {
                 Arrays.fill(encoded, 0)
             }
-            val count = AccountCredentialBackupState.credentialCount(values)
-            // Restoring replaces every stored credential, so an archive without any would
-            // silently log the device out; treat it as a failed import instead.
+            val selected = scope?.select(values) ?: values
+            val count = AccountCredentialBackupState.credentialCount(selected)
+            // Admit the selected scope before mutating that account store.
             if (count == 0) throw EmptyBackupException()
-            AccountCredentialBackupState.restore(values)
+            AccountCredentialBackupState.restore(selected)
             return count
         } finally {
             passphrase?.let { Arrays.fill(it, '\u0000') }

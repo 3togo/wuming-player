@@ -1,5 +1,8 @@
 package com.wuming.android.tv.cloud.opendrive
 
+import android.content.Context
+import android.content.SharedPreferences
+import com.wuming.android.tv.App
 import com.wuming.android.tv.bean.Drive
 import com.wuming.android.tv.bean.DriveType
 import com.wuming.android.tv.db.AppDatabase
@@ -9,6 +12,8 @@ import com.google.gson.Gson
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.google.gson.reflect.TypeToken
+import com.wuming.tv.core.cloud.AiDramaQrBackup
+import com.wuming.tv.core.cloud.CredentialBackupScope
 import java.util.LinkedHashMap
 
 internal object AccountCredentialBackupState {
@@ -16,6 +21,11 @@ internal object AccountCredentialBackupState {
     private val GSON = Gson()
     private const val COOKIES = "cookies"
     private const val CONNECTORS = "connectors"
+    private const val AI_DRAMA_COOKIE = "quark_ck"
+    private const val AI_DRAMA_TICKET = "quarkSt"
+
+    private fun aiDramaPreferences(): SharedPreferences =
+        App.get().getSharedPreferences("spUtils", Context.MODE_PRIVATE)
 
     @JvmField
     val DOMAINS: Set<String> = setOf(
@@ -25,7 +35,11 @@ internal object AccountCredentialBackupState {
     )
 
     @JvmStatic
-    fun capture(): Map<String, String> {
+    @JvmOverloads
+    fun capture(scope: CredentialBackupScope? = null): Map<String, String> {
+        if (scope == CredentialBackupScope.AI_DRAMA_QR) {
+            return captureAiDrama()?.let { mapOf(AiDramaQrBackup.KEY to it.encode()) }.orEmpty()
+        }
         val connectors = mutableListOf<Connector>()
         for (connector in WebDavConnectorStore().list()) {
             connectors.add(Connector(connector!!.name!!, connector.baseUrl!!, connector.initialPath!!, connector.tokenRef!!))
@@ -36,7 +50,15 @@ internal object AccountCredentialBackupState {
         val result = OpenDriveTokenVault.exportCredentials().toMutableMap()
         result[COOKIES] = GSON.toJson(PersistentCookieJar.get().exportCookies(DOMAINS))
         result[CONNECTORS] = GSON.toJson(connectors)
+        if (scope == null) {
+            captureAiDrama()?.let { result[AiDramaQrBackup.KEY] = it.encode() }
+        }
         return result
+    }
+
+    private fun captureAiDrama(): AiDramaQrBackup? {
+        val provider = aiDramaPreferences().all
+        return AiDramaQrBackup.capture(provider[AI_DRAMA_COOKIE] as? String, provider[AI_DRAMA_TICKET] as? String)
     }
 
     @JvmStatic
@@ -44,11 +66,28 @@ internal object AccountCredentialBackupState {
         var count = values.size - (if (values.containsKey(COOKIES)) 1 else 0) -
             (if (values.containsKey(CONNECTORS)) 1 else 0)
         if (values.containsKey(COOKIES)) count += cookies(values[COOKIES]!!).size
+        if (values.containsKey(AiDramaQrBackup.KEY)) {
+            AiDramaQrBackup.decode(requireNotNull(values[AiDramaQrBackup.KEY]))
+        }
         return count
     }
 
     @JvmStatic
+    @Synchronized
     fun restore(payload: Map<String, String>) {
+        if (payload.keys == setOf(AiDramaQrBackup.KEY)) {
+            val session = AiDramaQrBackup.decode(requireNotNull(payload[AiDramaQrBackup.KEY]))
+            val prefs = aiDramaPreferences()
+            val previous = prefs.all
+            if (!writeAiDrama(prefs, session.cookie, session.serviceTicket)) {
+                val failure = IllegalStateException("Unable to restore AI drama QR sign-in")
+                if (!writeAiDrama(prefs, previous[AI_DRAMA_COOKIE] as? String, previous[AI_DRAMA_TICKET] as? String)) {
+                    failure.addSuppressed(IllegalStateException("AI drama QR sign-in rollback failed"))
+                }
+                throw failure
+            }
+            return
+        }
         OpenDriveTokenManager.get().replaceCredentials { restoreState(payload) }
     }
 
@@ -56,6 +95,10 @@ internal object AccountCredentialBackupState {
         val vault = LinkedHashMap(payload)
         val hasCookies = vault.containsKey(COOKIES)
         val hasConnectors = vault.containsKey(CONNECTORS)
+        // Backups predating this field must leave an existing provider sign-in alone.
+        val aiDrama = if (vault.containsKey(AiDramaQrBackup.KEY)) {
+            AiDramaQrBackup.decode(requireNotNull(vault.remove(AiDramaQrBackup.KEY)))
+        } else null
         val cookies: Map<String, String>? = if (hasCookies) cookies(vault.remove(COOKIES)!!) else null
         val connectors: List<Connector>? = if (hasConnectors) {
             GSON.fromJson(vault.remove(CONNECTORS), object : TypeToken<List<Connector>>() {}.type)
@@ -99,6 +142,9 @@ internal object AccountCredentialBackupState {
 
         val previousVault = OpenDriveTokenVault.exportCredentials()
         val previousCookies = jar.exportCookies(DOMAINS)
+        val aiDramaPrefs = aiDrama?.let { aiDramaPreferences() }
+        val previousAiDrama = aiDramaPrefs?.all
+        var wroteAiDrama = false
         try {
             AppDatabase.get().runInTransaction {
                 if (hasConnectors) {
@@ -115,11 +161,20 @@ internal object AccountCredentialBackupState {
                 if (hasCookies && !jar.replaceCookies(DOMAINS, cookies)) {
                     throw IllegalStateException("Unable to restore cookies")
                 }
+                if (aiDrama != null && aiDramaPrefs != null) {
+                    wroteAiDrama = true
+                    check(writeAiDrama(aiDramaPrefs, aiDrama.cookie, aiDrama.serviceTicket)) {
+                        "Unable to restore AI drama QR sign-in"
+                    }
+                }
             }
         } catch (error: RuntimeException) {
             val vaultRestored = OpenDriveTokenVault.replaceCredentials(previousVault)
             val cookiesRestored = !hasCookies || jar.replaceCookies(DOMAINS, previousCookies)
-            if (!vaultRestored || !cookiesRestored) {
+            val aiDramaRestored = !wroteAiDrama || writeAiDrama(requireNotNull(aiDramaPrefs),
+                previousAiDrama?.get(AI_DRAMA_COOKIE) as? String,
+                previousAiDrama?.get(AI_DRAMA_TICKET) as? String)
+            if (!vaultRestored || !cookiesRestored || !aiDramaRestored) {
                 error.addSuppressed(IllegalStateException("Credential rollback failed"))
             }
             throw error
@@ -129,6 +184,9 @@ internal object AccountCredentialBackupState {
         mirrorCookieProviderSessions(vault)
         if (hasConnectors && DataCache.isReady()) DataCache.get().reload()
     }
+
+    private fun writeAiDrama(prefs: SharedPreferences, cookie: String?, ticket: String?): Boolean =
+        prefs.edit().putString(AI_DRAMA_COOKIE, cookie).putString(AI_DRAMA_TICKET, ticket).commit()
 
     /**
      * Spiders read netdisk sessions from the shared cookie jar, which mirrors the vault for

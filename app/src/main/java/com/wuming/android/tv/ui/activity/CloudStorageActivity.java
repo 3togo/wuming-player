@@ -22,6 +22,7 @@ import com.wuming.tv.core.cloud.OpenDriveAccountSnapshot;
 import com.wuming.android.tv.cloud.opendrive.OpenDriveTokenManager;
 import com.wuming.android.tv.cloud.opendrive.AccountCredentialBackup;
 import com.wuming.tv.core.cloud.CredentialBackupFiles;
+import com.wuming.tv.core.cloud.CredentialBackupScope;
 import com.wuming.tv.core.cloud.LegacyCredentialBackupAction;
 import com.wuming.tv.core.cloud.OpenDriveTokenState;
 import com.wuming.android.tv.cloud.opendrive.WebDavConnectorFeature;
@@ -60,6 +61,7 @@ public class CloudStorageActivity extends BaseActivity implements OpenDriveAccou
     private android.net.Uri pendingExportUri;
     private androidx.appcompat.app.AlertDialog passphraseDialog;
     private android.net.Uri pendingImportUri;
+    private CredentialBackupScope backupScope = CredentialBackupScope.APP_ACCOUNTS;
 
     private final ActivityResultLauncher<String> exportLauncher = registerForActivityResult(
             new ActivityResultContracts.CreateDocument("application/json") {
@@ -118,6 +120,11 @@ public class CloudStorageActivity extends BaseActivity implements OpenDriveAccou
     @Override
     protected void initView(Bundle savedInstanceState) {
         tokens = OpenDriveTokenManager.get();
+        if (Util.isLeanback()) {
+            binding.getRoot().setFocusable(false);
+            binding.back.setFocusableInTouchMode(true);
+            if (savedInstanceState == null) binding.back.requestFocus();
+        }
         binding.back.setOnClickListener(view -> finish());
         binding.cache.setOnClickListener(view -> CloudStorageCacheActivity.start(this));
         binding.bilibiliAccount.setVisibility(android.view.View.VISIBLE);
@@ -125,23 +132,8 @@ public class CloudStorageActivity extends BaseActivity implements OpenDriveAccou
         binding.bilibiliAuto.setOnClickListener(view -> startBilibiliLogin(true));
         binding.bilibiliState.setOnClickListener(view -> onBilibiliLogout());
         OpenDriveAccountAdapter.applyFocusStyle(binding.bilibiliAuto, R.color.blue_500);
-        binding.exportCredentials.setOnClickListener(view -> {
-            String filename = AccountCredentialBackup.suggestFilename();
-            if (Util.isLeanback()) showCredentialPath(true, filename);
-            else exportLauncher.launch(filename);
-        });
-        binding.importCredentials.setOnClickListener(view -> {
-            if (Util.isLeanback()) {
-                PermissionUtil.requestFile(this, granted -> {
-                    if (!granted || !alive(this) || !prepareCredentialDirectory()) return;
-                    migrateLegacyCredentialFiles();
-                    FileChooser.from(tvImportLauncher).show(credentialBackupDirectory(), ".json");
-                });
-            } else {
-                migrateLegacyCredentialFiles();
-                importLauncher.launch(new String[]{"application/json", "application/octet-stream"});
-            }
-        });
+        bindBackupActions(binding.exportCredentials, binding.importCredentials, CredentialBackupScope.APP_ACCOUNTS);
+        bindBackupActions(binding.exportAiDramaCredentials, binding.importAiDramaCredentials, CredentialBackupScope.AI_DRAMA_QR);
         binding.connectors.setOnClickListener(view -> WebDavConnectorActivity.start(this));
         binding.connectors.setEnabled(WebDavConnectorFeature.isEnabled());
         if (!WebDavConnectorFeature.isEnabled()) {
@@ -151,6 +143,8 @@ public class CloudStorageActivity extends BaseActivity implements OpenDriveAccou
         binding.list.setLayoutManager(new LinearLayoutManager(this));
         binding.list.setAdapter(adapter = new OpenDriveAccountAdapter(tokens, this));
         if (savedInstanceState != null) {
+            backupScope = CredentialBackupScope.valueOf(savedInstanceState.getString(
+                    "credentialBackupScope", CredentialBackupScope.APP_ACCOUNTS.name()));
             String export = savedInstanceState.getString("credentialExportUri");
             String restore = savedInstanceState.getString("credentialImportUri");
             if (export != null) {
@@ -161,6 +155,41 @@ public class CloudStorageActivity extends BaseActivity implements OpenDriveAccou
                 showImportPassphrase();
             }
         }
+    }
+
+    private void bindBackupActions(View export, View restore, CredentialBackupScope scope) {
+        export.setContentDescription(backupTitle(R.string.cloud_credentials_action_export, scope));
+        restore.setContentDescription(backupTitle(R.string.cloud_credentials_action_restore, scope));
+        export.setOnClickListener(view -> openBackup(true, scope));
+        restore.setOnClickListener(view -> openBackup(false, scope));
+    }
+
+    private void openBackup(boolean exporting, CredentialBackupScope scope) {
+        backupScope = scope;
+        if (exporting) {
+            String filename = scope.suggestFilename();
+            if (Util.isLeanback()) showCredentialPath(true, filename);
+            else exportLauncher.launch(filename);
+        } else if (Util.isLeanback()) {
+            PermissionUtil.requestFile(this, granted -> {
+                if (!granted || !alive(this) || !prepareCredentialDirectory()) return;
+                migrateLegacyCredentialFiles();
+                FileChooser.from(tvImportLauncher).show(credentialBackupDirectory(), ".json");
+            });
+        } else {
+            migrateLegacyCredentialFiles();
+            importLauncher.launch(new String[]{"application/json", "application/octet-stream"});
+        }
+    }
+
+    private String backupTitle(int operation) {
+        return backupTitle(operation, backupScope);
+    }
+
+    private String backupTitle(int operation, CredentialBackupScope scope) {
+        int scopeLabel = scope == CredentialBackupScope.APP_ACCOUNTS
+                ? R.string.cloud_credentials_scope_app_accounts : R.string.cloud_credentials_scope_ai_drama;
+        return getString(R.string.cloud_credentials_scoped_title, getString(operation), getString(scopeLabel));
     }
 
     private File credentialBackupDirectory() {
@@ -260,7 +289,7 @@ public class CloudStorageActivity extends BaseActivity implements OpenDriveAccou
             path.setText(new File(credentialBackupDirectory(), filename).getPath());
             fields.addView(path);
             androidx.appcompat.app.AlertDialog dialog = new TvAlertDialogBuilder(this, R.style.DarkDialogStyle)
-                    .setTitle(exporting ? R.string.cloud_credentials_export_title : R.string.cloud_credentials_import_title)
+                    .setTitle(backupTitle(exporting ? R.string.cloud_credentials_export_title : R.string.cloud_credentials_import_title))
                     .setView(fields)
                     .setNegativeButton(android.R.string.cancel, null)
                     .setPositiveButton(android.R.string.ok, null)
@@ -307,7 +336,7 @@ public class CloudStorageActivity extends BaseActivity implements OpenDriveAccou
         EditText password = (EditText) fields.getChildAt(1);
         android.widget.CheckBox reveal = (android.widget.CheckBox) fields.getChildAt(2);
         androidx.appcompat.app.AlertDialog dialog = new TvAlertDialogBuilder(this, R.style.DarkDialogStyle)
-                .setTitle(R.string.cloud_credentials_export_title)
+                .setTitle(backupTitle(R.string.cloud_credentials_export_title))
                 .setView(fields)
                 .setNegativeButton(android.R.string.cancel, (ignored, which) -> pendingExportUri = null)
                 .setNeutralButton(R.string.cloud_credentials_clear_password, null)
@@ -323,11 +352,12 @@ public class CloudStorageActivity extends BaseActivity implements OpenDriveAccou
                         password.setError(getString(R.string.cloud_credentials_passphrase_short));
                     } else {
                         android.net.Uri uri = pendingExportUri;
+                        CredentialBackupScope scope = backupScope;
                         pendingExportUri = null;
                         char[] passphrase = value.toCharArray();
                         password.getText().clear();
                         dialog.dismiss();
-                        Task.submitLarge(() -> exportCredentials(uri, passphrase));
+                        Task.submitLarge(() -> exportCredentials(uri, passphrase, scope));
                     }
                 });
         });
@@ -342,7 +372,7 @@ public class CloudStorageActivity extends BaseActivity implements OpenDriveAccou
         EditText password = (EditText) fields.getChildAt(1);
         android.widget.CheckBox reveal = (android.widget.CheckBox) fields.getChildAt(2);
         androidx.appcompat.app.AlertDialog dialog = new TvAlertDialogBuilder(this, R.style.DarkDialogStyle)
-                .setTitle(R.string.cloud_credentials_import_title)
+                .setTitle(backupTitle(R.string.cloud_credentials_import_title))
                 .setView(fields)
                 .setNegativeButton(android.R.string.cancel, (ignored, which) -> pendingImportUri = null)
                 .setNeutralButton(R.string.cloud_credentials_clear_password, null)
@@ -359,11 +389,12 @@ public class CloudStorageActivity extends BaseActivity implements OpenDriveAccou
                         return;
                     }
                     android.net.Uri uri = pendingImportUri;
+                    CredentialBackupScope scope = backupScope;
                     pendingImportUri = null;
                     char[] passphrase = value.toCharArray();
                     password.getText().clear();
                     dialog.dismiss();
-                    Task.submitLarge(() -> importCredentials(uri, passphrase));
+                    Task.submitLarge(() -> importCredentials(uri, passphrase, scope));
                 });
         });
         dialog.setOnCancelListener(ignored -> pendingImportUri = null);
@@ -396,8 +427,14 @@ public class CloudStorageActivity extends BaseActivity implements OpenDriveAccou
         int padding = getResources().getDimensionPixelSize(R.dimen.vs_24);
         layout.setPadding(padding, 0, padding, 0);
         android.widget.TextView warning = new android.widget.TextView(this);
-        warning.setText(export ? R.string.cloud_credentials_export_warning
-                : R.string.cloud_credentials_import_warning);
+        if (export) {
+            warning.setText(R.string.cloud_credentials_export_warning);
+        } else if (backupScope == CredentialBackupScope.AI_DRAMA_QR) {
+            warning.setText(getString(R.string.cloud_credentials_restore_ai_drama_warning,
+                    getString(R.string.cloud_credentials_scope_ai_drama)));
+        } else {
+            warning.setText(R.string.cloud_credentials_import_warning);
+        }
         warning.setTextColor(getColor(R.color.white_80));
         layout.addView(warning, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -469,10 +506,10 @@ public class CloudStorageActivity extends BaseActivity implements OpenDriveAccou
         return field;
     }
 
-    private void exportCredentials(android.net.Uri uri, char[] passphrase) {
+    private void exportCredentials(android.net.Uri uri, char[] passphrase, CredentialBackupScope scope) {
         int exported = -1;
         try {
-            exported = AccountCredentialBackup.exportTo(getContentResolver(), uri, passphrase);
+            exported = AccountCredentialBackup.exportTo(getContentResolver(), uri, passphrase, scope);
         } catch (Exception ignored) {
             clear(passphrase);
         }
@@ -485,15 +522,15 @@ public class CloudStorageActivity extends BaseActivity implements OpenDriveAccou
         });
     }
 
-    private void importCredentials(android.net.Uri uri, char[] passphrase) {
+    private void importCredentials(android.net.Uri uri, char[] passphrase, CredentialBackupScope scope) {
         int imported = -1;
         int failureMessage = R.string.cloud_credentials_import_failed;
         try {
-            imported = AccountCredentialBackup.importFrom(getContentResolver(), uri, passphrase);
+            imported = AccountCredentialBackup.importFrom(getContentResolver(), uri, passphrase, scope);
         } catch (AccountCredentialBackup.WrongPassphraseException error) {
             failureMessage = R.string.cloud_credentials_import_wrong_passphrase;
         } catch (AccountCredentialBackup.EmptyBackupException error) {
-            failureMessage = R.string.cloud_credentials_import_empty;
+            failureMessage = R.string.cloud_credentials_scope_empty;
         } catch (AccountCredentialBackup.MalformedBackupException error) {
             failureMessage = R.string.cloud_credentials_import_invalid;
         } catch (Exception ignored) {
@@ -508,8 +545,10 @@ public class CloudStorageActivity extends BaseActivity implements OpenDriveAccou
                 Notify.show(message);
                 return;
             }
-            refreshBilibiliAccount();
-            refreshAccounts();
+            if (scope == CredentialBackupScope.APP_ACCOUNTS) {
+                refreshBilibiliAccount();
+                refreshAccounts();
+            }
             if (count == 0) Notify.show(R.string.cloud_credentials_none);
             else Notify.show(getString(R.string.cloud_credentials_imported, count));
         });
@@ -653,6 +692,7 @@ public class CloudStorageActivity extends BaseActivity implements OpenDriveAccou
     @Override
     protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
+        state.putString("credentialBackupScope", backupScope.name());
         if (pendingExportUri != null) state.putString("credentialExportUri", pendingExportUri.toString());
         if (pendingImportUri != null) state.putString("credentialImportUri", pendingImportUri.toString());
     }
@@ -667,6 +707,8 @@ public class CloudStorageActivity extends BaseActivity implements OpenDriveAccou
             binding.bilibiliState.setOnClickListener(null);
             binding.exportCredentials.setOnClickListener(null);
             binding.importCredentials.setOnClickListener(null);
+            binding.exportAiDramaCredentials.setOnClickListener(null);
+            binding.importAiDramaCredentials.setOnClickListener(null);
             binding.connectors.setOnClickListener(null);
             binding.credentials.setOnClickListener(null);
             binding.list.setAdapter(null);

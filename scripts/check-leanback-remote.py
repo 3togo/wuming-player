@@ -72,7 +72,10 @@ REQUIRED = {
     'dialog_info': ('header', 'url'),
     'dialog_receive': ('frame',),
     'adapter_value': ('text',),
-    'activity_cloud_storage': ('back', 'cache', 'exportCredentials', 'importCredentials', 'connectors'),
+    'activity_cloud_storage': (
+        'back', 'cache', 'exportCredentials', 'importCredentials',
+        'exportAiDramaCredentials', 'importAiDramaCredentials', 'connectors',
+    ),
     'activity_cloud_storage_web': ('back', 'reset', 'auto', 'external'),
     'activity_cloud_storage_cache': ('back',),
     'activity_webdav_connector': ('back', 'add'),

@@ -7,6 +7,8 @@
       "ui": false,
       "timeout_seconds": 300,
       "tests": [
+        "com.wuming.android.tv.cloud.opendrive.AccountCredentialBackupInstrumentedTest#scopedBackupsRestoreOnlyTheSelectedCredentialGroup",
+        "com.wuming.android.tv.cloud.opendrive.AccountCredentialBackupInstrumentedTest#aiDramaQuarkQrSessionRoundTripsWithoutChangingOtherProviderPreferences",
         "com.wuming.android.tv.cloud.opendrive.AccountCredentialBackupInstrumentedTest#encryptedFileRestoresCookiesTokensAndConnectorAfterReinstall",
         "com.wuming.android.tv.cloud.opendrive.AccountCredentialBackupInstrumentedTest#invalidPayloadDoesNotChangeAnyAccountState",
         "com.wuming.android.tv.cloud.opendrive.AccountCredentialBackupInstrumentedTest#credentialFreeBackupIsRejectedWithoutChangingAnyAccountState",

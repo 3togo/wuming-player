@@ -3,6 +3,7 @@ package com.wuming.android.tv.cloud.opendrive;
 import static org.junit.Assert.*;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.net.Uri;
 
 import androidx.core.content.FileProvider;
@@ -11,7 +12,9 @@ import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.github.catvod.net.PersistentCookieJar;
 import com.google.gson.Gson;
+import com.wuming.tv.core.cloud.AiDramaQrBackup;
 import com.wuming.tv.core.cloud.CredentialBackupCodec;
+import com.wuming.tv.core.cloud.CredentialBackupScope;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -31,6 +34,125 @@ import okhttp3.HttpUrl;
 @RunWith(AndroidJUnit4.class)
 public class AccountCredentialBackupInstrumentedTest {
     private static final Gson GSON = new Gson();
+
+    @Test
+    public void scopedBackupsRestoreOnlyTheSelectedCredentialGroup() throws Exception {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        var resolver = context.getContentResolver();
+        var provider = context.getSharedPreferences("spUtils", Context.MODE_PRIVATE);
+        Map<String, String> previous = AccountCredentialBackupState.capture();
+        String previousCookie = provider.getString("quark_ck", null);
+        String previousTicket = provider.getString("quarkSt", null);
+        String token = OpenDriveTokenVault.reference("backupfixture", "token");
+        var accounts = CredentialBackupScope.APP_ACCOUNTS;
+        var aiDrama = CredentialBackupScope.AI_DRAMA_QR;
+        File accountsFile = new File(context.getCacheDir(), "scoped-app-accounts.json");
+        File qrFile = new File(context.getCacheDir(), "scoped-ai-drama-qr.json");
+        String authority = context.getPackageName() + ".provider";
+        Uri accountsUri = FileProvider.getUriForFile(context, authority, accountsFile);
+        Uri qrUri = FileProvider.getUriForFile(context, authority, qrFile);
+        String passphrase = "test archive password";
+        try {
+            AccountCredentialBackupState.restore(Map.of("cookies", "{}", "connectors", "[]"));
+            assertTrue(OpenDriveTokenVault.put(token, "saved-app-account"));
+            assertTrue(provider.edit().putString("quark_ck", "saved-provider-cookie")
+                    .putString("quarkSt", "saved-provider-ticket").commit());
+            Map<String, String> combined = AccountCredentialBackupState.capture();
+            assertEquals(1, AccountCredentialBackup.exportTo(resolver, accountsUri, passphrase.toCharArray(), accounts));
+            assertEquals(1, AccountCredentialBackup.exportTo(resolver, qrUri, passphrase.toCharArray(), aiDrama));
+            assertFalse(CredentialBackupCodec.decrypt(Files.readAllBytes(accountsFile.toPath()),
+                    passphrase.toCharArray()).containsKey(AiDramaQrBackup.KEY));
+            assertEquals(Set.of(AiDramaQrBackup.KEY), CredentialBackupCodec.decrypt(Files.readAllBytes(qrFile.toPath()),
+                    passphrase.toCharArray()).keySet());
+
+            assertTrue(OpenDriveTokenVault.put(token, "current-app-account"));
+            assertTrue(provider.edit().putString("quark_ck", "current-provider-cookie")
+                    .putString("quarkSt", "current-provider-ticket").commit());
+            Map<String, String> current = AccountCredentialBackupState.capture();
+            assertThrows(AccountCredentialBackup.EmptyBackupException.class, () -> AccountCredentialBackup.importFrom(
+                    resolver, qrUri, passphrase.toCharArray(), accounts));
+            assertThrows(AccountCredentialBackup.EmptyBackupException.class, () -> AccountCredentialBackup.importFrom(
+                    resolver, accountsUri, passphrase.toCharArray(), aiDrama));
+            assertEquals(current, AccountCredentialBackupState.capture());
+
+            assertEquals(1, AccountCredentialBackup.importFrom(resolver, accountsUri, passphrase.toCharArray(), accounts));
+            assertEquals("saved-app-account", OpenDriveTokenVault.get(token));
+            assertEquals("current-provider-cookie", provider.getString("quark_ck", null));
+            assertEquals("current-provider-ticket", provider.getString("quarkSt", null));
+            Map<String, String> restoredAccounts = AccountCredentialBackupState.capture(accounts);
+            assertEquals(1, AccountCredentialBackup.importFrom(resolver, qrUri, passphrase.toCharArray(), aiDrama));
+            assertEquals(restoredAccounts, AccountCredentialBackupState.capture(accounts));
+            assertEquals("saved-provider-cookie", provider.getString("quark_ck", null));
+            assertEquals("saved-provider-ticket", provider.getString("quarkSt", null));
+
+            assertTrue(OpenDriveTokenVault.put(token, "changed-app-account"));
+            assertTrue(provider.edit().putString("quark_ck", "changed-provider-cookie").commit());
+            Files.write(qrFile.toPath(), CredentialBackupCodec.encrypt(combined, passphrase.toCharArray()));
+            assertEquals(1, AccountCredentialBackup.importFrom(resolver, qrUri, passphrase.toCharArray(), aiDrama));
+            assertEquals("changed-app-account", OpenDriveTokenVault.get(token));
+            assertEquals("saved-provider-cookie", provider.getString("quark_ck", null));
+            assertEquals("saved-provider-ticket", provider.getString("quarkSt", null));
+        } finally {
+            AccountCredentialBackupState.restore(previous);
+            provider.edit().putString("quark_ck", previousCookie).putString("quarkSt", previousTicket).commit();
+            Files.deleteIfExists(accountsFile.toPath());
+            Files.deleteIfExists(qrFile.toPath());
+        }
+    }
+
+    @Test
+    public void aiDramaQuarkQrSessionRoundTripsWithoutChangingOtherProviderPreferences() throws Exception {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        SharedPreferences provider = context.getSharedPreferences("spUtils", Context.MODE_PRIVATE);
+        Map<String, String> previous = AccountCredentialBackupState.capture();
+        String previousCookie = provider.getString("quark_ck", null);
+        String previousTicket = provider.getString("quarkSt", null);
+        String previousOther = provider.getString("aiDramaBackupTestUnrelated", null);
+        Map<String, String> legacy = Map.of("cookies", "{}", "connectors", "[]");
+        File file = new File(context.getCacheDir(), "ai-drama-qr-credential-backup-test.json");
+        Uri uri = FileProvider.getUriForFile(context, context.getPackageName() + ".provider", file);
+        try {
+            AccountCredentialBackupState.restore(legacy);
+            assertTrue(provider.edit().putString("quark_ck", "synthetic-qr-cookie")
+                    .putString("quarkSt", "synthetic-qr-ticket").commit());
+            assertEquals(1, AccountCredentialBackup.exportTo(context.getContentResolver(), uri,
+                    "correct horse".toCharArray()));
+            byte[] encoded = Files.readAllBytes(file.toPath());
+            assertFalse(new String(encoded, StandardCharsets.UTF_8).contains("synthetic-qr-"));
+            Map<String, String> payload = CredentialBackupCodec.decrypt(encoded, "correct horse".toCharArray());
+            assertEquals("synthetic-qr-cookie", AiDramaQrBackup.decode(payload.get(AiDramaQrBackup.KEY)).getCookie());
+
+            assertTrue(provider.edit().remove("quark_ck").remove("quarkSt")
+                    .putString("aiDramaBackupTestUnrelated", "keep this").commit());
+            assertFalse(provider.contains("quark_ck"));
+            assertFalse(provider.contains("quarkSt"));
+            assertEquals(1, AccountCredentialBackup.importFrom(context.getContentResolver(), uri,
+                    "correct horse".toCharArray()));
+            assertEquals("synthetic-qr-cookie", provider.getString("quark_ck", null));
+            assertEquals("synthetic-qr-ticket", provider.getString("quarkSt", null));
+            assertEquals("keep this", provider.getString("aiDramaBackupTestUnrelated", null));
+
+            Map<String, String> invalid = new LinkedHashMap<>(legacy);
+            invalid.put(AiDramaQrBackup.KEY, "{\"cookie\":\"replacement-only\"}");
+            Files.write(file.toPath(), CredentialBackupCodec.encrypt(invalid, "correct horse".toCharArray()));
+            assertThrows(IllegalArgumentException.class, () -> AccountCredentialBackup.importFrom(
+                    context.getContentResolver(), uri, "correct horse".toCharArray()));
+            assertEquals(payload, AccountCredentialBackupState.capture());
+
+            Files.write(file.toPath(), CredentialBackupCodec.encrypt(
+                    Map.of("vault:opendrive/backupfixture/token", "unrelated-legacy-token"),
+                    "correct horse".toCharArray()));
+            assertEquals(1, AccountCredentialBackup.importFrom(context.getContentResolver(), uri,
+                    "correct horse".toCharArray()));
+            assertEquals("synthetic-qr-cookie", provider.getString("quark_ck", null));
+            assertEquals("synthetic-qr-ticket", provider.getString("quarkSt", null));
+        } finally {
+            AccountCredentialBackupState.restore(previous);
+            provider.edit().putString("quark_ck", previousCookie).putString("quarkSt", previousTicket)
+                    .putString("aiDramaBackupTestUnrelated", previousOther).commit();
+            Files.deleteIfExists(file.toPath());
+        }
+    }
 
     @Test
     public void encryptedFileRestoresCookiesTokensAndConnectorAfterReinstall() throws Exception {
@@ -82,7 +204,11 @@ public class AccountCredentialBackupInstrumentedTest {
             assertThrows(Exception.class, () -> AccountCredentialBackup.importFrom(
                     context.getContentResolver(), uri, wrong));
             assertArrayEquals(new char[wrong.length], wrong);
-            assertEquals(empty, AccountCredentialBackupState.capture());
+            Map<String, String> expected = new LinkedHashMap<>(empty);
+            if (previous.containsKey(AiDramaQrBackup.KEY)) {
+                expected.put(AiDramaQrBackup.KEY, previous.get(AiDramaQrBackup.KEY));
+            }
+            assertEquals(expected, AccountCredentialBackupState.capture());
             assertEquals(count, AccountCredentialBackup.importFrom(
                     context.getContentResolver(), uri, "correct horse".toCharArray()));
             assertEquals(exported, AccountCredentialBackupState.capture());
@@ -234,10 +360,14 @@ public class AccountCredentialBackupInstrumentedTest {
     public void exportWithoutCredentialsLeavesNoArchiveBehind() throws Exception {
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         Map<String, String> previous = AccountCredentialBackupState.capture();
+        SharedPreferences provider = context.getSharedPreferences("spUtils", Context.MODE_PRIVATE);
+        String previousCookie = provider.getString("quark_ck", null);
+        String previousTicket = provider.getString("quarkSt", null);
         File file = new File(context.getCacheDir(), "credential-backup-export-empty.json");
         Uri uri = FileProvider.getUriForFile(context, context.getPackageName() + ".provider", file);
         try {
             AccountCredentialBackupState.restore(Map.of("cookies", "{}", "connectors", "[]"));
+            assertTrue(provider.edit().remove("quark_ck").remove("quarkSt").commit());
             char[] password = "correct horse".toCharArray();
             assertEquals(0, AccountCredentialBackup.exportTo(context.getContentResolver(), uri, password));
             assertArrayEquals(new char[password.length], password);
@@ -246,6 +376,7 @@ public class AccountCredentialBackupInstrumentedTest {
             assertFalse(file.exists());
         } finally {
             AccountCredentialBackupState.restore(previous);
+            provider.edit().putString("quark_ck", previousCookie).putString("quarkSt", previousTicket).commit();
             Files.deleteIfExists(file.toPath());
         }
     }

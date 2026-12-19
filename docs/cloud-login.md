@@ -262,6 +262,17 @@ connector definitions because those files did not contain either. An old file
 cannot recover cookie sessions or connector definitions that it never saved.
 Provider-expired sessions may still require signing in again after restoration.
 
+On Android, open **Accounts & cloud drives** and look under **Encrypted backups**.
+**饭太硬 – Quark QR sign-in** and **OpenDrive and other app accounts** each have
+their own **Export** and **Restore** buttons. Each export contains only its
+group. The 饭太硬 backup contains the provider's Quark session used for AI drama.
+OpenDrive sign-ins and cache are under **OpenDrive cloud accounts**. When
+restoring an older combined archive, the button you choose determines which
+group is restored. If the file has no credentials for that group, import stops
+before changing either group. Reopen the app after restoring the QR sign-in if
+the provider still uses its previous in-memory session. The QR sign-in uses
+Android provider storage. Desktop imports the supported cloud accounts.
+
 Focused regressions: `CredentialBackupCodecTest` and `CredentialBackupFilesTest` (cloud-core),
 `OpenDriveTokenManagerTest`, and `AccountCredentialBackupInstrumentedTest`. The device suite uses synthetic
 secrets in the isolated `.verification` app and covers cookies, connector recovery,
@@ -270,7 +281,7 @@ activity recreation.
 
 On Android 11 and newer TVs, encrypted account backups are stored in the app's
 external files directory, `Android/data/<installed-package>/files/credentials/`.
-For example, transfer a backup into that directory before opening **Import accounts**.
+Transfer the backup into that directory before choosing **Restore** in the relevant row.
 The TV picker stays inside the backup directory; it does not need all-files access.
 Phones continue to import through the system document picker. If external storage
 is unavailable, the TV uses its internal files directory instead. Reinstalling or
