@@ -26,7 +26,6 @@ import com.wuming.tv.core.media.OpenDriveShadowProbe;
 import com.wuming.android.tv.media.AndroidMediaPipelineFactory;
 import com.wuming.tv.core.media.OpenDriveUri;
 import com.wuming.android.tv.player.Source;
-import com.wuming.android.tv.utils.Notify;
 import com.wuming.android.tv.utils.ResUtil;
 import com.wuming.android.tv.utils.Sniffer;
 import com.wuming.android.tv.utils.VideoRankManager;
@@ -308,9 +307,6 @@ public class SiteApi {
         Source.get().stop();
         if (site.getType() == 3) {
             if (Prefers.getBoolean("crash")) return Result.empty();
-            boolean aiDramaNeedsProviderLogin = linkRoute == AppSettings.LINK_ROUTE_BUILTIN
-                    && com.wuming.tv.core.playback.DramaVideoResolver.supports(site.getApi(), id);
-            if (aiDramaNeedsProviderLogin) Notify.show(R.string.opendrive_ai_drama_provider_login);
             /*
              * REGRESSION GUARDRAIL:
              * Player calls can open Quark/UC/Baidu QR login UI. Do not switch
@@ -328,7 +324,9 @@ public class SiteApi {
             }
             SpiderDebug.log("player", "key=%s,responseLength=%s", key, playerContent.length());
             Result result = preparePlayerResult(site, key, flag, playerContent);
-            if (aiDramaNeedsProviderLogin && !result.hasMsg() && result.getRealUrl().isEmpty()) {
+            if (!result.hasMsg() && result.getRealUrl().isEmpty()
+                    && linkRoute == AppSettings.LINK_ROUTE_BUILTIN
+                    && com.wuming.tv.core.playback.DramaVideoResolver.supports(site.getApi(), id)) {
                 result.setMsg(ResUtil.getString(R.string.opendrive_ai_drama_provider_login));
             }
             Result fallback = tryOpenDriveFallback(linkRoute, sourceKey, flag, sourceId, result);
