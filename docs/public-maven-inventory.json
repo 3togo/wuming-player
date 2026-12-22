@@ -49,6 +49,30 @@
       "publisherPomSha256": "c9439d18ecb1badf5900325979b2a6587a40bed4f074dab69cebd00cfae391b7"
     },
     {
+      "coordinate": "androidx.activity:activity-ktx:1.8.1",
+      "scopes": [
+        ":app:leanbackArm64_v8aReleaseRuntimeClasspath",
+        ":app:leanbackArmeabi_v7aReleaseRuntimeClasspath",
+        ":app:mobileArm64_v8aReleaseRuntimeClasspath"
+      ],
+      "publisherLicenses": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt",
+          "distribution": "repo"
+        }
+      ],
+      "selectedLicense": "Apache-2.0",
+      "cachedArtifactVariants": [
+        {
+          "file": "activity-ktx-1.8.1.aar",
+          "sha256": "9f77caa2bbec7ceefa5c931e2f223c2b386a594ee0442d168dfeaf1c850aeb9d"
+        }
+      ],
+      "notices": [],
+      "publisherPomSha256": "1ee72f3f15b81f052ff7432a5a89803e28a2708f7a5c39077a32d12d86bfe7f2"
+    },
+    {
       "coordinate": "androidx.activity:activity:1.5.1",
       "scopes": [
         ":guarded-spider-helper:debugRuntimeClasspath",
@@ -94,6 +118,30 @@
       ],
       "notices": [],
       "publisherPomSha256": "65131285f53cb042e8ffd189e705dafc9b8ae6d62435e8778ac9ab3b8e3f756f"
+    },
+    {
+      "coordinate": "androidx.activity:activity:1.8.1",
+      "scopes": [
+        ":app:leanbackArm64_v8aReleaseRuntimeClasspath",
+        ":app:leanbackArmeabi_v7aReleaseRuntimeClasspath",
+        ":app:mobileArm64_v8aReleaseRuntimeClasspath"
+      ],
+      "publisherLicenses": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt",
+          "distribution": "repo"
+        }
+      ],
+      "selectedLicense": "Apache-2.0",
+      "cachedArtifactVariants": [
+        {
+          "file": "activity-1.8.1.aar",
+          "sha256": "66bc2c13bd91fb8ea09e445b21f784d3e5d3a9ec9b180cd07e0e9208c2f939c6"
+        }
+      ],
+      "notices": [],
+      "publisherPomSha256": "c0ccbb0f6bd3f3a4fe338811dd8aee19b4919f4197613ee801bf33dd6dd702d7"
     },
     {
       "coordinate": "androidx.annotation:annotation-experimental:1.1.0",
@@ -584,6 +632,35 @@
         }
       ],
       "publisherPomSha256": "11c415864d3402f61d426e67210158dce1b04680412526a994f1823ecd3cb388"
+    },
+    {
+      "coordinate": "androidx.collection:collection-jvm:1.6.0",
+      "scopes": [
+        ":app:leanbackArm64_v8aReleaseRuntimeClasspath",
+        ":app:leanbackArmeabi_v7aReleaseRuntimeClasspath",
+        ":app:mobileArm64_v8aReleaseRuntimeClasspath"
+      ],
+      "publisherLicenses": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt",
+          "distribution": "repo"
+        }
+      ],
+      "selectedLicense": "Apache-2.0",
+      "cachedArtifactVariants": [
+        {
+          "file": "collection-jvm-1.6.0.jar",
+          "sha256": "839fcec147704611a222159fa84e3e062f68eee80caa549ddd1222d5210a13df"
+        }
+      ],
+      "notices": [
+        {
+          "file": "third_party/package-assets/third-party/maven/androidx.collection__collection-jvm__1.6.0/collection-jvm-1.6.0.jar__META-INF__androidx__collection__collection__LICENSE.txt",
+          "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+        }
+      ],
+      "publisherPomSha256": "87a94bb3e8b6a1472f3b0ddc177a9f121ef71aa01e1e30491d1a065b57d70712"
     },
     {
       "coordinate": "androidx.collection:collection-ktx:1.1.0",
@@ -1144,6 +1221,30 @@
       "publisherPomSha256": "6a88ef25837c7d859dbc99644ef1f82528b5ae97843e9cba2fe0c9f9c6f21118"
     },
     {
+      "coordinate": "androidx.databinding:viewbinding:9.5.3",
+      "scopes": [
+        ":app:leanbackArm64_v8aReleaseRuntimeClasspath",
+        ":app:leanbackArmeabi_v7aReleaseRuntimeClasspath",
+        ":app:mobileArm64_v8aReleaseRuntimeClasspath"
+      ],
+      "publisherLicenses": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt",
+          "distribution": "repo"
+        }
+      ],
+      "selectedLicense": "Apache-2.0",
+      "cachedArtifactVariants": [
+        {
+          "file": "viewbinding-9.5.3.aar",
+          "sha256": "331cef19870a225d6426789b382a6ad9c5f49e942295c3b454e75c7be488cdcc"
+        }
+      ],
+      "notices": [],
+      "publisherPomSha256": "92d15878dc57df455b3d714dfe914907d86ab375c740274af6f5c8b9c8df6e63"
+    },
+    {
       "coordinate": "androidx.documentfile:documentfile:1.0.0",
       "scopes": [
         ":app:leanbackArm64_v8aReleaseRuntimeClasspath",
@@ -1368,6 +1469,35 @@
       "publisherPomSha256": "49222903181d392cece82b5146767d4c0b0c71287376befe6830ec64a01ca17d"
     },
     {
+      "coordinate": "androidx.fragment:fragment-ktx:1.9.1",
+      "scopes": [
+        ":app:leanbackArm64_v8aReleaseRuntimeClasspath",
+        ":app:leanbackArmeabi_v7aReleaseRuntimeClasspath",
+        ":app:mobileArm64_v8aReleaseRuntimeClasspath"
+      ],
+      "publisherLicenses": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt",
+          "distribution": "repo"
+        }
+      ],
+      "selectedLicense": "Apache-2.0",
+      "cachedArtifactVariants": [
+        {
+          "file": "fragment-ktx-1.9.1.aar",
+          "sha256": "83045658fc4cf0d4e3be235d7f249aee02ee847659003d663d1fdc887b22cbf4"
+        }
+      ],
+      "notices": [
+        {
+          "file": "third_party/package-assets/third-party/maven/androidx.fragment__fragment-ktx__1.9.1/fragment-ktx-1.9.1.aar__META-INF__androidx__fragment__fragment-ktx__LICENSE.txt",
+          "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+        }
+      ],
+      "publisherPomSha256": "97f829c4e29f97fa55a2f766053416d93d0037d4e9f7d1e093bdc831d5a18c33"
+    },
+    {
       "coordinate": "androidx.fragment:fragment:1.3.6",
       "scopes": [
         ":guarded-spider-helper:debugRuntimeClasspath",
@@ -1437,6 +1567,35 @@
       ],
       "notices": [],
       "publisherPomSha256": "a7b2133f1605e7e98c151836ec1628c8f0648b8156b77631f2f2196e24cd3b30"
+    },
+    {
+      "coordinate": "androidx.fragment:fragment:1.9.1",
+      "scopes": [
+        ":app:leanbackArm64_v8aReleaseRuntimeClasspath",
+        ":app:leanbackArmeabi_v7aReleaseRuntimeClasspath",
+        ":app:mobileArm64_v8aReleaseRuntimeClasspath"
+      ],
+      "publisherLicenses": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt",
+          "distribution": "repo"
+        }
+      ],
+      "selectedLicense": "Apache-2.0",
+      "cachedArtifactVariants": [
+        {
+          "file": "fragment-1.9.1.aar",
+          "sha256": "72f70815c0a4d502f15c57e5e6bc861e64c5338ea06de75aed83969b17a2a727"
+        }
+      ],
+      "notices": [
+        {
+          "file": "third_party/package-assets/third-party/maven/androidx.fragment__fragment__1.9.1/fragment-1.9.1.aar__META-INF__androidx__fragment__fragment__LICENSE.txt",
+          "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+        }
+      ],
+      "publisherPomSha256": "a85cd6d57de5f9ee3415f9ea38e24286de9d6939b5e2a1d0b94e7f1f4c011ab4"
     },
     {
       "coordinate": "androidx.graphics:graphics-shapes-android:1.0.1",
@@ -3878,6 +4037,35 @@
       "publisherPomSha256": "da180c92503aaf60bce2fae997bb294f1e5e6827961d5bcbdf8600200e91c178"
     },
     {
+      "coordinate": "androidx.tracing:tracing-android:2.0.0",
+      "scopes": [
+        ":app:leanbackArm64_v8aReleaseRuntimeClasspath",
+        ":app:leanbackArmeabi_v7aReleaseRuntimeClasspath",
+        ":app:mobileArm64_v8aReleaseRuntimeClasspath"
+      ],
+      "publisherLicenses": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt",
+          "distribution": "repo"
+        }
+      ],
+      "selectedLicense": "Apache-2.0",
+      "cachedArtifactVariants": [
+        {
+          "file": "tracing.aar",
+          "sha256": "b21800b83ed0e3e214742c8a94edee90130e0a9970c85e59161d161546f5fe9a"
+        }
+      ],
+      "notices": [
+        {
+          "file": "third_party/package-assets/third-party/maven/androidx.tracing__tracing-android__2.0.0/tracing.aar__META-INF__androidx__tracing__tracing__LICENSE.txt",
+          "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+        }
+      ],
+      "publisherPomSha256": "aa93b0f737882bcb61726bd21631e8eed13ad615ef3d4dbb46b9a8483b295770"
+    },
+    {
       "coordinate": "androidx.tracing:tracing:1.0.0",
       "scopes": [
         ":guarded-spider-helper:debugRuntimeClasspath",
@@ -4409,6 +4597,35 @@
       "publisherPomSha256": "8e6bf64c7a8eae06180af3eec32a53fccd177cedc3fd206aa026180f645a16b7"
     },
     {
+      "coordinate": "com.github.bumptech.glide:annotations:5.0.10",
+      "scopes": [
+        ":app:leanbackArm64_v8aReleaseRuntimeClasspath",
+        ":app:leanbackArmeabi_v7aReleaseRuntimeClasspath",
+        ":app:mobileArm64_v8aReleaseRuntimeClasspath"
+      ],
+      "publisherLicenses": [
+        {
+          "name": "Simplified BSD License",
+          "url": "http://www.opensource.org/licenses/bsd-license",
+          "distribution": "repo"
+        },
+        {
+          "name": "Apache License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt",
+          "distribution": "repo"
+        }
+      ],
+      "selectedLicense": "Apache-2.0",
+      "cachedArtifactVariants": [
+        {
+          "file": "annotations-5.0.10.jar",
+          "sha256": "dfea200e7481a7a1c4e77a8f6286a6b5a6acbc7b86ae4d3d4ab48f4c5f259893"
+        }
+      ],
+      "notices": [],
+      "publisherPomSha256": "f8a713f4df0034b5bcfb11443931d930f9f34db71e777a8ff3d65cd079c27748"
+    },
+    {
       "coordinate": "com.github.bumptech.glide:avif-integration:4.16.0",
       "scopes": [
         ":app:leanbackArm64_v8aReleaseRuntimeClasspath",
@@ -4465,6 +4682,35 @@
       ],
       "notices": [],
       "publisherPomSha256": "bf0447cb5b25d4b711b02124c58be35d0a6b0225a161328c26a01cad266d53b6"
+    },
+    {
+      "coordinate": "com.github.bumptech.glide:avif-integration:5.0.10",
+      "scopes": [
+        ":app:leanbackArm64_v8aReleaseRuntimeClasspath",
+        ":app:leanbackArmeabi_v7aReleaseRuntimeClasspath",
+        ":app:mobileArm64_v8aReleaseRuntimeClasspath"
+      ],
+      "publisherLicenses": [
+        {
+          "name": "Simplified BSD License",
+          "url": "http://www.opensource.org/licenses/bsd-license",
+          "distribution": "repo"
+        },
+        {
+          "name": "Apache License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt",
+          "distribution": "repo"
+        }
+      ],
+      "selectedLicense": "Apache-2.0",
+      "cachedArtifactVariants": [
+        {
+          "file": "avif-integration-5.0.10.aar",
+          "sha256": "8a556134ceabbb93da7da50301aaffe78714e451a86f8c532c89dad716e84119"
+        }
+      ],
+      "notices": [],
+      "publisherPomSha256": "aebfedf7000c0cc582cebfe5ff46a4f7cbe3f109b8323fcea404f441cbba78f8"
     },
     {
       "coordinate": "com.github.bumptech.glide:disklrucache:4.16.0",
@@ -4525,6 +4771,35 @@
       "publisherPomSha256": "fc7bf663b3cf4af98f921f3d2af8d7612b2de65480ee327b6cda364723991623"
     },
     {
+      "coordinate": "com.github.bumptech.glide:disklrucache:5.0.10",
+      "scopes": [
+        ":app:leanbackArm64_v8aReleaseRuntimeClasspath",
+        ":app:leanbackArmeabi_v7aReleaseRuntimeClasspath",
+        ":app:mobileArm64_v8aReleaseRuntimeClasspath"
+      ],
+      "publisherLicenses": [
+        {
+          "name": "Simplified BSD License",
+          "url": "http://www.opensource.org/licenses/bsd-license",
+          "distribution": "repo"
+        },
+        {
+          "name": "Apache License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt",
+          "distribution": "repo"
+        }
+      ],
+      "selectedLicense": "Apache-2.0",
+      "cachedArtifactVariants": [
+        {
+          "file": "disklrucache-5.0.10.aar",
+          "sha256": "636940cc285a4548dc35c3f349f7b669677ea07f4c8f8f1d8a631ee687c88f92"
+        }
+      ],
+      "notices": [],
+      "publisherPomSha256": "8d11fe3f5b3cc4615e93787943452fb915c62a6a46efc0a5b44b08425f9f0494"
+    },
+    {
       "coordinate": "com.github.bumptech.glide:gifdecoder:4.16.0",
       "scopes": [
         ":app:leanbackArm64_v8aReleaseRuntimeClasspath",
@@ -4581,6 +4856,35 @@
       ],
       "notices": [],
       "publisherPomSha256": "dc4a39511f5dc8dd2c53c57186ee8aacc7d73d92f7724d19dd74510a4b011b69"
+    },
+    {
+      "coordinate": "com.github.bumptech.glide:gifdecoder:5.0.10",
+      "scopes": [
+        ":app:leanbackArm64_v8aReleaseRuntimeClasspath",
+        ":app:leanbackArmeabi_v7aReleaseRuntimeClasspath",
+        ":app:mobileArm64_v8aReleaseRuntimeClasspath"
+      ],
+      "publisherLicenses": [
+        {
+          "name": "Simplified BSD License",
+          "url": "http://www.opensource.org/licenses/bsd-license",
+          "distribution": "repo"
+        },
+        {
+          "name": "Apache License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt",
+          "distribution": "repo"
+        }
+      ],
+      "selectedLicense": "Apache-2.0",
+      "cachedArtifactVariants": [
+        {
+          "file": "gifdecoder-5.0.10.aar",
+          "sha256": "04b8d8df82d429c18f35854ab42f3d00b93435d3d933813f68ea06b74f8891a8"
+        }
+      ],
+      "notices": [],
+      "publisherPomSha256": "d7635bcfc69cdc1d9f6bf2ec7b4beba0f0ea8f282d56a30a848855fcea0cb62e"
     },
     {
       "coordinate": "com.github.bumptech.glide:glide:4.16.0",
@@ -4641,6 +4945,35 @@
       "publisherPomSha256": "9c46c37284eb4be0ca243e11f9fc499f53736aa55259ce7febabcca41db729ed"
     },
     {
+      "coordinate": "com.github.bumptech.glide:glide:5.0.10",
+      "scopes": [
+        ":app:leanbackArm64_v8aReleaseRuntimeClasspath",
+        ":app:leanbackArmeabi_v7aReleaseRuntimeClasspath",
+        ":app:mobileArm64_v8aReleaseRuntimeClasspath"
+      ],
+      "publisherLicenses": [
+        {
+          "name": "Simplified BSD License",
+          "url": "http://www.opensource.org/licenses/bsd-license",
+          "distribution": "repo"
+        },
+        {
+          "name": "Apache License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt",
+          "distribution": "repo"
+        }
+      ],
+      "selectedLicense": "Apache-2.0",
+      "cachedArtifactVariants": [
+        {
+          "file": "glide-5.0.10.aar",
+          "sha256": "70dfb5d66978267e8eca1fc501814108419cae89bfb6274eafe7c2ed9d5ec1c8"
+        }
+      ],
+      "notices": [],
+      "publisherPomSha256": "81429b35c147c9c392e8c993c65d41193e5e8f2fec49bd0939668bce6391d2d5"
+    },
+    {
       "coordinate": "com.github.bumptech.glide:okhttp3-integration:4.16.0",
       "scopes": [
         ":app:leanbackArm64_v8aReleaseRuntimeClasspath",
@@ -4697,6 +5030,35 @@
       ],
       "notices": [],
       "publisherPomSha256": "50b45f6c89e199a9c07515df5f0abf81849714440bdac08520fdf527b6c07fed"
+    },
+    {
+      "coordinate": "com.github.bumptech.glide:okhttp3-integration:5.0.10",
+      "scopes": [
+        ":app:leanbackArm64_v8aReleaseRuntimeClasspath",
+        ":app:leanbackArmeabi_v7aReleaseRuntimeClasspath",
+        ":app:mobileArm64_v8aReleaseRuntimeClasspath"
+      ],
+      "publisherLicenses": [
+        {
+          "name": "Simplified BSD License",
+          "url": "http://www.opensource.org/licenses/bsd-license",
+          "distribution": "repo"
+        },
+        {
+          "name": "Apache License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt",
+          "distribution": "repo"
+        }
+      ],
+      "selectedLicense": "Apache-2.0",
+      "cachedArtifactVariants": [
+        {
+          "file": "okhttp3-integration-5.0.10.aar",
+          "sha256": "df4d710cddc279a55baa286c4c4cd9963473c5023eecc8f28d20862d6024a098"
+        }
+      ],
+      "notices": [],
+      "publisherPomSha256": "ff1af0bcf8c6a2b2080b74deeb816df196ed01b35065fcde8b7a14a6dff773aa"
     },
     {
       "coordinate": "com.github.jahirfiquitiva:TextDrawable:1.0.3",
@@ -6469,6 +6831,29 @@
       ],
       "notices": [],
       "publisherPomSha256": "9f81f25e96b919153392ded53bd33216e76624909cfd080a3edb278d44fc34f0"
+    },
+    {
+      "coordinate": "org.jetbrains.kotlin:kotlin-stdlib:2.4.20",
+      "scopes": [
+        ":app:leanbackArm64_v8aReleaseRuntimeClasspath",
+        ":app:leanbackArmeabi_v7aReleaseRuntimeClasspath",
+        ":app:mobileArm64_v8aReleaseRuntimeClasspath"
+      ],
+      "publisherLicenses": [
+        {
+          "name": "Apache-2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "selectedLicense": "Apache-2.0",
+      "cachedArtifactVariants": [
+        {
+          "file": "kotlin-stdlib-2.4.20.jar",
+          "sha256": "2226de463d309d4a5500a481320b3dea515a6981dcae1def531fbc158884e25f"
+        }
+      ],
+      "notices": [],
+      "publisherPomSha256": "bd69b382dba8e2b7ae3846375eb2f1389017eb908987277051ae4e3acec8c938"
     },
     {
       "coordinate": "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.6.1",

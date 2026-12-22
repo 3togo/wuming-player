@@ -1149,7 +1149,7 @@
     },
     {
       "path": "build.gradle",
-      "sha256": "58423946ba911ffc2d76f8bd8e6ec7e690cee8e8e4164ab1999b793c05825a77"
+      "sha256": "e08566a3ea21a28d28dfe4481dab1b971d96362d28c8188917b39fb7b499020f"
     },
     {
       "path": "catvod/build.gradle",
@@ -1165,7 +1165,7 @@
     },
     {
       "path": "docs/public-maven-inventory.json",
-      "sha256": "fee4231f9ecad6e54e9ec0e1403242eafe845077970aac32764b8515351fb061"
+      "sha256": "8a333d2f83992cdbb42b3af89597ca7014819233bb4da07b633a127bb559e1b0"
     },
     {
       "path": "docs/public-native-dependency-inventory.json",
@@ -1185,7 +1185,7 @@
     },
     {
       "path": "gradle/libs.versions.toml",
-      "sha256": "9c5c71487371dc58d1f195dfc426a9b7d040fc9379a92f4b39af4fc217d4473c"
+      "sha256": "1872f61865ecb970d8267ce349749d3640ef5c3a4d10830aa79b4b396667dbd4"
     },
     {
       "path": "gradle/public-provenance.gradle",
@@ -3166,6 +3166,78 @@
     {
       "path": "third_party/package-assets/third-party/maven/com.google.errorprone__error_prone_annotations__2.50.0/publisher.pom",
       "sha256": "71a0680d277324bab46bec4b00f6f111c1b794a931d0d8cda79bcb9246982f92"
+    },
+    {
+      "path": "third_party/package-assets/third-party/maven/com.github.bumptech.glide__annotations__5.0.10/publisher.pom",
+      "sha256": "f8a713f4df0034b5bcfb11443931d930f9f34db71e777a8ff3d65cd079c27748"
+    },
+    {
+      "path": "third_party/package-assets/third-party/maven/com.github.bumptech.glide__avif-integration__5.0.10/publisher.pom",
+      "sha256": "aebfedf7000c0cc582cebfe5ff46a4f7cbe3f109b8323fcea404f441cbba78f8"
+    },
+    {
+      "path": "third_party/package-assets/third-party/maven/com.github.bumptech.glide__disklrucache__5.0.10/publisher.pom",
+      "sha256": "8d11fe3f5b3cc4615e93787943452fb915c62a6a46efc0a5b44b08425f9f0494"
+    },
+    {
+      "path": "third_party/package-assets/third-party/maven/com.github.bumptech.glide__gifdecoder__5.0.10/publisher.pom",
+      "sha256": "d7635bcfc69cdc1d9f6bf2ec7b4beba0f0ea8f282d56a30a848855fcea0cb62e"
+    },
+    {
+      "path": "third_party/package-assets/third-party/maven/com.github.bumptech.glide__glide__5.0.10/publisher.pom",
+      "sha256": "81429b35c147c9c392e8c993c65d41193e5e8f2fec49bd0939668bce6391d2d5"
+    },
+    {
+      "path": "third_party/package-assets/third-party/maven/com.github.bumptech.glide__okhttp3-integration__5.0.10/publisher.pom",
+      "sha256": "ff1af0bcf8c6a2b2080b74deeb816df196ed01b35065fcde8b7a14a6dff773aa"
+    },
+    {
+      "path": "third_party/package-assets/third-party/maven/androidx.activity__activity-ktx__1.8.1/publisher.pom",
+      "sha256": "1ee72f3f15b81f052ff7432a5a89803e28a2708f7a5c39077a32d12d86bfe7f2"
+    },
+    {
+      "path": "third_party/package-assets/third-party/maven/androidx.activity__activity__1.8.1/publisher.pom",
+      "sha256": "c0ccbb0f6bd3f3a4fe338811dd8aee19b4919f4197613ee801bf33dd6dd702d7"
+    },
+    {
+      "path": "third_party/package-assets/third-party/maven/androidx.collection__collection-jvm__1.6.0/publisher.pom",
+      "sha256": "87a94bb3e8b6a1472f3b0ddc177a9f121ef71aa01e1e30491d1a065b57d70712"
+    },
+    {
+      "path": "third_party/package-assets/third-party/maven/androidx.collection__collection-jvm__1.6.0/collection-jvm-1.6.0.jar__META-INF__androidx__collection__collection__LICENSE.txt",
+      "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+    },
+    {
+      "path": "third_party/package-assets/third-party/maven/androidx.databinding__viewbinding__9.5.3/publisher.pom",
+      "sha256": "92d15878dc57df455b3d714dfe914907d86ab375c740274af6f5c8b9c8df6e63"
+    },
+    {
+      "path": "third_party/package-assets/third-party/maven/androidx.fragment__fragment-ktx__1.9.1/publisher.pom",
+      "sha256": "97f829c4e29f97fa55a2f766053416d93d0037d4e9f7d1e093bdc831d5a18c33"
+    },
+    {
+      "path": "third_party/package-assets/third-party/maven/androidx.fragment__fragment-ktx__1.9.1/fragment-ktx-1.9.1.aar__META-INF__androidx__fragment__fragment-ktx__LICENSE.txt",
+      "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+    },
+    {
+      "path": "third_party/package-assets/third-party/maven/androidx.fragment__fragment__1.9.1/publisher.pom",
+      "sha256": "a85cd6d57de5f9ee3415f9ea38e24286de9d6939b5e2a1d0b94e7f1f4c011ab4"
+    },
+    {
+      "path": "third_party/package-assets/third-party/maven/androidx.fragment__fragment__1.9.1/fragment-1.9.1.aar__META-INF__androidx__fragment__fragment__LICENSE.txt",
+      "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+    },
+    {
+      "path": "third_party/package-assets/third-party/maven/androidx.tracing__tracing-android__2.0.0/publisher.pom",
+      "sha256": "aa93b0f737882bcb61726bd21631e8eed13ad615ef3d4dbb46b9a8483b295770"
+    },
+    {
+      "path": "third_party/package-assets/third-party/maven/androidx.tracing__tracing-android__2.0.0/tracing.aar__META-INF__androidx__tracing__tracing__LICENSE.txt",
+      "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+    },
+    {
+      "path": "third_party/package-assets/third-party/maven/org.jetbrains.kotlin__kotlin-stdlib__2.4.20/publisher.pom",
+      "sha256": "bd69b382dba8e2b7ae3846375eb2f1389017eb908987277051ae4e3acec8c938"
     }
   ]
 }
