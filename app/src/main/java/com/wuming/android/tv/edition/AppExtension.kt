@@ -1,5 +1,6 @@
 package com.wuming.android.tv.edition
 
+import android.app.Activity
 import com.github.catvod.utils.Path
 import com.wuming.android.tv.BuildConfig
 import com.wuming.android.tv.bean.Episode
@@ -14,6 +15,9 @@ interface AppExtension {
     fun episodeParser(url: String): Callable<List<Episode>>? = null
     fun serverProcesses(): List<Process> = emptyList()
     fun initialize() {}
+
+    /** Opens edition-specific update settings; false keeps the standard update check. */
+    fun openUpdateSettings(activity: Activity): Boolean = false
 
     /** Worker-thread operation. A non-null message describes a deferred deletion. */
     fun clearCache(): String? {

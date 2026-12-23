@@ -65,6 +65,7 @@ public abstract class BaseUpdater implements Download.Callback, DefaultLifecycle
     }
 
     public void start(Activity activity) {
+        if (forced && com.wuming.android.tv.edition.AppExtensions.getCurrent().openUpdateSettings(activity)) return;
         if (BuildConfig.BUILD_TYPE.equals("verification") && !BuildConfig.VERIFICATION_UPDATES) {
             if (forced) Notify.show(R.string.updates_verification_unavailable);
             return;
