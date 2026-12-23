@@ -16,6 +16,8 @@ object EngineCompanionProtocol {
     const val RESTART = 2
     const val ARM32_REQUIRED = 3
     const val PERMISSION_REQUIRED = 4
+    const val UPDATE_ACTIVITY = "com.wuming.android.engines.EngineUpdateActivity"
+    @JvmStatic fun packageName(verification: Boolean): String = PACKAGE + if (verification) ".verification" else ""
     const val PERMISSION_ACTIVITY = "com.wuming.android.engines.EnginePermissionActivity"
     const val SERVICE_CLASS = "com.wuming.android.engines.EngineService"
     const val PACKAGE = "com.wuming.android.privateengines"
@@ -26,6 +28,8 @@ object EngineCompanionProtocol {
     const val CLOSE = 5
     const val CANCEL = 6
     const val PING = 7
+    const val CHECK_UPDATE = 8
+    const val UPDATE_CATALOG = 9
     const val MAX_TORRENT_BYTES = 32L * 1024 * 1024
 
     @JvmStatic fun beforeLocal(url: String): Boolean {

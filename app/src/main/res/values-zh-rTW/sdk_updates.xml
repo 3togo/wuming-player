@@ -1,0 +1,10 @@
+<resources>
+    <string name="engine_update_action">更新 SDK 元件</string>
+    <string name="engine_update_bootstrap">請先安裝或更新私有 SDK 元件。</string>
+    <string name="engine_update_available">SDK 元件有更新，請開啟設定中的「更新 SDK 元件」。</string>
+    <string name="catalog_update_action">更新目錄</string>
+    <string name="catalog_update_checking">正在檢查目錄更新…</string>
+    <string name="catalog_update_complete">目錄已更新。</string>
+    <string name="catalog_update_current">目錄已是最新版本。</string>
+    <string name="catalog_update_failed">目錄更新失敗，請重試。</string>
+</resources>

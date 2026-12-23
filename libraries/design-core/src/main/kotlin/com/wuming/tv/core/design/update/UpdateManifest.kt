@@ -1,6 +1,8 @@
 package com.wuming.tv.core.design.update
 
 import com.google.gson.JsonParser
+import com.google.gson.JsonObject
+import com.wuming.tv.core.base.Digests
 import java.net.URI
 
 /** Shared update selection policy; HTTP, package inspection and installation are platform ports. */
@@ -43,12 +45,20 @@ object UpdateManifest {
     @JvmStatic
     fun select(json: String, repository: String, channel: String, mode: String, abi: String,
                packageName: String, installedCode: Long): UpdateArtifact? {
+        val root = parseRoot(json)
+        return selectPayload(root, repository, channel, mode, abi, packageName, installedCode, ".apk")?.first
+    }
+
+    internal fun parseRoot(json: String): JsonObject =
+        runCatching { JsonParser.parseString(json).asJsonObject }.getOrNull()
+            ?: throw IllegalArgumentException("Invalid update manifest JSON")
+
+    internal fun selectPayload(root: JsonObject, repository: String, channel: String, mode: String, abi: String,
+                               packageName: String, installedCode: Long, extension: String): Pair<UpdateArtifact, JsonObject>? {
         require(channel == "debug" || channel == "release" ||
             (channel == "verification" && packageName.endsWith(".verification")))
-        val root = runCatching { JsonParser.parseString(json).asJsonObject }.getOrNull()
-            ?: throw IllegalArgumentException("Invalid update manifest JSON")
         require(root["schema"]?.asInt == 1 && root["channel"]?.asString == channel)
-        val code = root["code"]?.asInt ?: throw IllegalArgumentException("Missing version code")
+        val code = root["code"]?.asBigDecimal?.intValueExact() ?: throw IllegalArgumentException("Missing version code")
         require(code > 0) { "Invalid update version: $code" }
         if (code <= installedCode) return null
         val artifacts = root["artifacts"]?.asJsonArray ?: throw IllegalArgumentException("Missing artifacts array")
@@ -56,15 +66,13 @@ object UpdateManifest {
             it["mode"]?.asString == mode && it["abi"]?.asString == abi &&
                 it["packageName"]?.asString == packageName
         } ?: throw IllegalArgumentException("No matching artifact for mode=$mode abi=$abi")
-        val url = asset["url"]?.asString ?: throw IllegalArgumentException("Missing artifact URL")
-        val urls = (listOf(url) + (asset["mirrors"]?.asJsonArray?.mapNotNull { runCatching { it.asString }.getOrNull() } ?: emptyList())).distinct()
-        require(urls.size <= 2) { "Too many update mirrors" }
-        urls.forEach { validateUrl(it, repository, channel) }
+        val urls = validatedUrls(asset, repository, channel, extension)
+        val url = urls.first()
         val digest = asset["sha256"]?.asString ?: throw IllegalArgumentException("Missing sha256")
         val certificate = asset["certificateSha256"]?.asString ?: throw IllegalArgumentException("Missing certificateSha256")
-        require(digest.matches(Regex("[0-9a-f]{64}")) && certificate.matches(Regex("[0-9a-f]{64}")))
+        require(Digests.isSha256Hex(digest) && Digests.isSha256Hex(certificate))
         return UpdateArtifact(code, root["name"]?.asString ?: "", root["desc"]?.asString ?: "",
-            url, digest, certificate, packageName, urls)
+            url, digest, certificate, packageName, urls) to asset
     }
 
     /** Results are supplied in response order. A lagging mirror must not mask a newer build. */
@@ -79,7 +87,15 @@ object UpdateManifest {
         return first.copy(url = urls.first(), urls = urls)
     }
 
-    private fun validateUrl(url: String, repository: String, channel: String) {
+    internal fun validatedUrls(asset: JsonObject, repository: String, channel: String, extension: String): List<String> {
+        val url = asset["url"]?.asString ?: throw IllegalArgumentException("Missing artifact URL")
+        val urls = (listOf(url) + (asset["mirrors"]?.asJsonArray?.map { it.asString } ?: emptyList())).distinct()
+        require(urls.size <= 2) { "Too many update mirrors" }
+        urls.forEach { validateUrl(it, repository, channel, extension) }
+        return urls
+    }
+
+    private fun validateUrl(url: String, repository: String, channel: String, extension: String) {
         val uri = URI(url)
         val trustedRepository = when (uri.host) {
             "github.com" -> {
@@ -94,7 +110,7 @@ object UpdateManifest {
         require(trustedRepository != null && uri.scheme == "https" && uri.port == -1 &&
             uri.rawUserInfo == null && uri.rawQuery == null && uri.rawFragment == null &&
             uri.rawPath.startsWith("/$trustedRepository/releases/download/") &&
-            uri.rawPath.endsWith(".apk") && !uri.rawPath.contains("..") && !uri.rawPath.contains('%')) {
+            uri.rawPath.endsWith(extension) && !uri.rawPath.contains("..") && !uri.rawPath.contains('%')) {
             "Untrusted update download URL: $url"
         }
     }

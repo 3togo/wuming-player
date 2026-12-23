@@ -22,7 +22,7 @@ class EngineNetworkProvider : ContentProvider() {
     override fun openAssetFile(uri: Uri, mode: String): AssetFileDescriptor {
         if (mode != "r") throw FileNotFoundException("Read-only engine transport")
         val context = requireNotNull(context)
-        val companion = Protocol.PACKAGE + if (context.packageName.endsWith(".verification")) ".verification" else ""
+        val companion = Protocol.packageName(context.packageName.endsWith(".verification"))
         val callers = context.packageManager.getPackagesForUid(Binder.getCallingUid()).orEmpty()
         if (companion !in callers || context.packageManager.checkSignatures(context.packageName, companion) != android.content.pm.PackageManager.SIGNATURE_MATCH) {
             throw SecurityException("Engine transport caller is not trusted")

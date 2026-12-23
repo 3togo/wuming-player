@@ -59,3 +59,24 @@ Keep the companion and private catalog APK private. Before a public update is
 published, verify a matching installed certificate, a higher version code and
 preserved data on an explicitly authorized device. A successful build or unchanged
 application ID alone does not establish that migration or provider authentication.
+
+## Encrypted update delivery validation
+
+The encrypted SDK and catalog transport was checked on Ubuntu 26.10 x86_64 with
+OpenJDK 21.0.13.1, Gradle 9.7.1 and Android SDK 37. Shared design tests passed
+56 cases, including 7-Zip AES publication read by Zip4j, archive and payload hash
+checks, corrupt cache replacement, mirror fallback, cancellation and invalid
+metadata. Source-core passed 168 cases, including the signature-provider URI
+contract and existing catalog merge/persistence regressions. Mobile and TV app
+unit suites passed 1,158 and 1,165 cases respectively, each with one existing skip.
+Both ARM64 player modes assembled with native Python enabled. The shared library,
+desktop boundary, lifecycle isolation, Java-retention, glyph and typography gates
+passed. Public provenance includes Zip4j's Apache-2.0 publisher POM and artifact
+hashes in the Maven inventory.
+
+These checks establish offline behavior and build compatibility. They do not
+establish TV D-pad interaction, the unknown-app installation permission flow,
+cross-UID content-provider execution, an installed upgrade or live SDK playback.
+No device installation or testing was performed for this delivery. Release
+attachments record the exact built commits, artifact hashes and final package
+inspection results.

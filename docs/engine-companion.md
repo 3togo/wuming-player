@@ -16,8 +16,10 @@ Verification builds add `.verification` to each ID. To enable the public testing
 update channel, build with `-PwumingVerificationUpdates=true`. Normal release builds
 use their configured public channel without that testing flag. The companion must have the same
 signing certificate as its player. It has no launcher entry or token form. The
-companion is a private distribution: [the SDK license review](sdk-redistribution-review.md)
-does not grant permission to put it in a public release.
+plaintext companion APK remains a private distribution. The owner-authorized encrypted
+update archives are delivered through the two public update repositories. This
+transport change does not resolve the permissions recorded in the
+[SDK license review](sdk-redistribution-review.md).
 
 The separate catalog APK imports data into the player's storage. Player updates
 retain imported catalogs. It does not provide native engines or transfer accounts
@@ -103,3 +105,40 @@ operational validation. Never publish private SDK payloads with public player AP
 
 See the [source and packaging validation](engine-companion-validation.md) for the
 exact candidate, test counts, APK hashes and untested device behavior.
+
+## Encrypted companion and catalog updates
+
+There are three independent channels. The player checks ordinary public APK feeds.
+The optional private companion checks `channels/sdk-companion-<channel>.json` for
+its own ABI and package, and `channels/source-catalog-<channel>.json` for data-only
+catalog updates. Both use the existing public repository pair. Verification feeds
+live on `release/catalog-testing`; ordinary release feeds live on `main`.
+
+Install companion version 2 once from the private repository: version 1 has no
+archive key or update screen. After that bootstrap, the TV needs no GitHub token
+for any of these checks. The archive password exists only in the companion build,
+not in player source, player APKs, metadata or public release attachments.
+
+When automatic updates are enabled, normal player startup checks all available
+channels without displaying another launcher or credential screen. A new SDK
+version produces a notice. Settings / Update SDK companion downloads and verifies
+it, then opens Android's installation confirmation. Android may first require
+permission to install apps from the companion. It cannot silently install APKs.
+Settings also provides an explicit catalog check. Catalog refreshes download,
+decrypt, validate and merge automatically, preserving user additions and the
+built-in visibility choice. Existing source lists reload when reopened.
+
+ZIP creation uses 7-Zip AES; bounded reading uses Apache-2.0 Zip4j. Each archive
+contains exactly one fixed payload. Metadata pins archive and payload hashes and
+sizes. Companion APKs additionally require the installed package, a newer version
+and the installed signing certificate. Decrypted catalogs stay in companion-owned
+storage and are exposed through a read-only signature-protected content provider.
+The public player rechecks the catalog hash and format before saving it. SDK and
+catalog requests do not claim or stop a playback session.
+
+Only the explicitly named encrypted ZIPs and their metadata belong in a public
+companion release. Plain companion APKs, catalogs, archive configuration, signing
+keys, account files and private source archives must stay outside public releases.
+Device installation, permission flow, cross-app catalog transfer and live SDK
+playback require separate device acceptance; a successful build does not establish
+those results.

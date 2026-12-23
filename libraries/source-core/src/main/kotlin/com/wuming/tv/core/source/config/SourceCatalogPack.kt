@@ -99,7 +99,7 @@ class SourceCatalogPack private constructor(
 
     companion object {
         const val MIME_TYPE = "application/vnd.wuming.source-catalog+json"
-        private const val MAX_BYTES = 512 * 1024
+        const val MAX_BYTES = 512 * 1024
         private val kinds = listOf("vod", "live")
         private val playlistFile = Regex("live/[a-z0-9_-]+\\.m3u8")
         private val gson = GsonBuilder().setStrictness(Strictness.STRICT).create()

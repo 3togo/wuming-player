@@ -22,6 +22,8 @@ object CompanionEngines {
     private val lazyClient = lazy { EngineClient(App.get(), BuildConfig.BUILD_TYPE == "verification") }
     private val client get() = lazyClient.value
     fun available() = client.available()
+    fun checkForUpdate(): String = client.request(Protocol.CHECK_UPDATE)
+    fun updateCatalog(code: Long): String = client.request(Protocol.UPDATE_CATALOG, catalogCode = code)
     fun fetch(url: String): String = request(Protocol.FETCH, url,
         if (url.startsWith("tvbus:", true)) configuration() else "{}")
 

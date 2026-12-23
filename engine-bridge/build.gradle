@@ -10,5 +10,6 @@ android {
 }
 dependencies {
     api project(':libraries:source-core')
+    implementation project(':libraries:base-core')
     api libs.okhttp
 }

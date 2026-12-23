@@ -70,6 +70,7 @@ public abstract class BaseUpdater implements Download.Callback, DefaultLifecycle
             return;
         }
         if (!forced && !AppSettings.getUpdate()) return;
+        if (!forced) com.wuming.android.tv.ui.PrivateComponentUpdates.checkAutomatically(activity);
         if (forced) Notify.show(R.string.update_check);
         // Home activities may be recreated for configuration changes or task
         // navigation. Automatic update metadata only needs one fetch per app

@@ -18,7 +18,7 @@ import java.util.concurrent.atomic.AtomicInteger
 /** Signed, explicitly bound IPC. Blocking operations are only permitted on worker threads. */
 class EngineClient(context: Context, verification: Boolean) {
     private val context = context.applicationContext
-    private val companionPackage = Protocol.PACKAGE + if (verification) ".verification" else ""
+    private val companionPackage = Protocol.packageName(verification)
     private val lock = Any()
     private val nextId = AtomicInteger()
     private val pending = ConcurrentHashMap<Int, CompletableFuture<String>>()
@@ -45,7 +45,7 @@ class EngineClient(context: Context, verification: Boolean) {
             context.packageManager.checkSignatures(context.packageName, companionPackage) == PackageManager.SIGNATURE_MATCH
     } catch (_: PackageManager.NameNotFoundException) { false }
 
-    fun request(command: Int, url: String = "", configuration: String = "", torrent: ParcelFileDescriptor? = null, downloads: Map<String, String> = emptyMap()): String {
+    fun request(command: Int, url: String = "", configuration: String = "", torrent: ParcelFileDescriptor? = null, downloads: Map<String, String> = emptyMap(), catalogCode: Long = 0): String {
         check(Looper.myLooper() != Looper.getMainLooper()) { "Engine requests must run off the main thread" }
         if (command == Protocol.FETCH || command == Protocol.PARSE) Protocol.validate(url, configuration)
         try {
@@ -55,8 +55,8 @@ class EngineClient(context: Context, verification: Boolean) {
                 val reply = CompletableFuture<String>()
                 pending[id] = reply
                 try {
-                    (target.remote ?: throw IOException("Private engine disconnected")).send(message(command, id, url, configuration, torrent, downloads))
-                    return reply.get(30, TimeUnit.SECONDS)
+                    (target.remote ?: throw IOException("Private engine disconnected")).send(message(command, id, url, configuration, torrent, downloads, catalogCode))
+                    return reply.get(if (command == Protocol.UPDATE_CATALOG) 120 else 30, TimeUnit.SECONDS)
                 } catch (failure: ExecutionException) {
                     if (failure.cause is RestartRequired && attempt == 0) {
                         if (!target.dead.await(3, TimeUnit.SECONDS)) throw IOException("Private engine did not restart")
@@ -98,12 +98,13 @@ class EngineClient(context: Context, verification: Boolean) {
         runCatching { target.send(message(command, 0, "", "")) }
     }
 
-    private fun message(command: Int, id: Int, url: String, configuration: String, torrent: ParcelFileDescriptor? = null, downloads: Map<String, String> = emptyMap()) = Message.obtain().apply {
+    private fun message(command: Int, id: Int, url: String, configuration: String, torrent: ParcelFileDescriptor? = null, downloads: Map<String, String> = emptyMap(), catalogCode: Long = 0) = Message.obtain().apply {
         what = command
         arg1 = id
         replyTo = replies
         data = Bundle().apply {
             putInt("version", Protocol.VERSION)
+            putLong("catalogCode", catalogCode)
             putString("url", url)
             putString("configuration", configuration)
             if (torrent != null) putParcelable("torrent", torrent)
@@ -162,5 +163,24 @@ class EngineClient(context: Context, verification: Boolean) {
             runCatching { context.unbindService(this) }
             if (wasCurrent) failPending()
         }
+    }
+    companion object {
+        /** Opens only the matching, signature-protected private updater. Does not bind a service. */
+        @JvmStatic fun hasUpdateScreen(context: Context, verification: Boolean): Boolean = try {
+            val pkg = Protocol.packageName(verification)
+            val info = context.packageManager.getActivityInfo(ComponentName(pkg, Protocol.UPDATE_ACTIVITY), 0)
+            info.enabled && info.exported && info.permission == "$pkg.permission.BIND" &&
+                context.packageManager.checkSignatures(context.packageName, pkg) == PackageManager.SIGNATURE_MATCH
+        } catch (_: PackageManager.NameNotFoundException) { false }
+          catch (_: SecurityException) { false }
+
+        @JvmStatic fun openUpdates(activity: android.app.Activity, verification: Boolean): Boolean = try {
+            if (!hasUpdateScreen(activity, verification)) false
+            else {
+                activity.startActivity(Intent().setComponent(ComponentName(Protocol.packageName(verification), Protocol.UPDATE_ACTIVITY)))
+                true
+            }
+        } catch (_: android.content.ActivityNotFoundException) { false }
+          catch (_: SecurityException) { false }
     }
 }

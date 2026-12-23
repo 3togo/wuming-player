@@ -1165,7 +1165,7 @@
     },
     {
       "path": "docs/public-maven-inventory.json",
-      "sha256": "8a333d2f83992cdbb42b3af89597ca7014819233bb4da07b633a127bb559e1b0"
+      "sha256": "56a7da82c1b152a91711f0826710d462ef631796f76614af5ebd07cc659704ad"
     },
     {
       "path": "docs/public-native-dependency-inventory.json",
@@ -1233,7 +1233,7 @@
     },
     {
       "path": "libraries/design-core/build.gradle",
-      "sha256": "138320d65dd7833cf1a0d9c7ed3aab1b693b5595e1f722e95ebcec55b9deb215"
+      "sha256": "2988634c132d042b7c505805ad4b4fb4348582a1f71f9471512ee373d2ce16ca"
     },
     {
       "path": "libraries/epg-core/build.gradle",
