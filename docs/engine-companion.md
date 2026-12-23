@@ -35,7 +35,11 @@ APK installs separately from an existing private package and cannot update it.
 For older private players, manually install the first compatible public-code APK;
 the old authenticated updater cannot bootstrap itself from the new public feed.
 Afterward, player update requests use ordinary public HTTPS without an access token.
-A feed can contain both application IDs: selection checks package ID, mode and ABI,
+New players use `channels/player-<channel>.json`, mirrored in both public GitHub
+repositories. Older public players keep a public-only bootstrap feed at
+`channels/<channel>.json`, without cross-repository mirror entries they cannot
+understand. The existing Gitee fallback remains available to public installations.
+The new feed can contain both application IDs: selection checks package ID, mode and ABI,
 and still rejects duplicate matches and inconsistent mirrors. Only the established
 `3togo/wuming-player` and `3togo/TV-updates` GitHub repository pair is trusted as a
 public mirror pair. Existing verification-channel Gitee fallback remains supported.

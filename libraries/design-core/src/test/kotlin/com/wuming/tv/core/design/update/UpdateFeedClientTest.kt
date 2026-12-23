@@ -53,10 +53,10 @@ class UpdateFeedClientTest {
                 .message("fixture").body(root.toString().toResponseBody()).build()
         }.build()
         for (id in ids) {
-            val selected = UpdateFeedClient({ null }).check(listOf("https://public.example/feed"),
+            val selected = UpdateFeedClient({ null }).check(listOf("https://public.example/feed", "https://mirror.example/feed", "https://legacy.example/feed"),
                 "3togo/wuming-player", "verification", "mobile", "arm64_v8a", id, 1, http)
             assertEquals(id, selected!!.packageName)
         }
-        assertEquals(2, requests.get())
+        assertEquals(6, requests.get())
     }
 }

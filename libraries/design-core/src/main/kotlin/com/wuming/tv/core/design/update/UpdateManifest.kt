@@ -16,6 +16,22 @@ object UpdateManifest {
     @JvmStatic fun githubMirror(repository: String): String? =
         if (repository in PUBLIC_REPOSITORIES) PUBLIC_REPOSITORIES.first { it != repository } else null
 
+    @JvmStatic fun playerFeedPath(channel: String): String {
+        require(channel in setOf("debug", "release", "verification"))
+        return "channels/player-$channel.json"
+    }
+
+    @JvmStatic fun playerFeeds(repository: String, channel: String): List<String> {
+        if (repository.isBlank()) return emptyList()
+        val ref = if (channel == "verification") "refs/heads/release/catalog-testing" else "main"
+        val path = playerFeedPath(channel)
+        return listOfNotNull(
+            "https://raw.githubusercontent.com/$repository/$ref/$path",
+            githubMirror(repository)?.let { "https://raw.githubusercontent.com/$it/$ref/$path" },
+            giteeFeed(repository, channel),
+        )
+    }
+
     private const val GITEE_REPOSITORY = "freetogo/TV-updates"
 
     @JvmStatic

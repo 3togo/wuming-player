@@ -128,6 +128,20 @@ def complete_artifacts(artifacts):
     return PACKAGE in packages and packages <= {PACKAGE, LEGACY_PACKAGE} and len(actual) == len(set(actual)) and set(actual) == expected
 
 
+def feed_documents(repository, channel, manifest, package_name=PACKAGE):
+    # Older clients match only mode/ABI and trust only their original repository.
+    # Keep their bootstrap feed unambiguous while new players select by identity.
+    bootstrap = copy.deepcopy(manifest)
+    bootstrap['artifacts'] = [a for a in bootstrap['artifacts'] if a['packageName'] == package_name]
+    for artifact in bootstrap['artifacts']:
+        artifact.pop('mirrors', None)
+        if repository in PUBLIC_REPOSITORIES:
+            for source in PUBLIC_REPOSITORIES:
+                artifact['url'] = artifact['url'].replace(
+                    f'https://github.com/{source}/', f'https://github.com/{repository}/', 1)
+    return {f'channels/player-{channel}.json': manifest, f'channels/{channel}.json': bootstrap}
+
+
 def next_version(policy):
     """Read every release page using API flags supported by older GitHub CLIs."""
     highest = policy['versionCode']
@@ -284,7 +298,12 @@ def publish(policy, channels, advance_feed=True):
         print(f'Preparing {channel} publication: {tag}', flush=True)
         complete = complete_artifacts(manifest['artifacts'])
         try:
-            existing = api(endpoint + '/contents/channels/' + channel + '.json?ref=main')
+            try:
+                existing = api(endpoint + '/contents/channels/player-' + channel + '.json?ref=main')
+            except subprocess.CalledProcessError as error:
+                if '404' not in error.stderr:
+                    raise
+                existing = api(endpoint + '/contents/channels/' + channel + '.json?ref=main')
         except subprocess.CalledProcessError as error:
             if '404' not in error.stderr:
                 raise
@@ -326,8 +345,9 @@ def publish(policy, channels, advance_feed=True):
         return
     def commit_feeds():
         print('Updating feeds: ' + ', '.join(complete_channels), flush=True)
-        entries = [dict(path=f'channels/{channel}.json', mode='100644', type='blob',
-                        content=json.dumps(manifest, indent=2) + '\n') for channel, (_, manifest, _) in complete_channels.items()]
+        entries = [dict(path=path, mode='100644', type='blob', content=json.dumps(document, indent=2) + '\n')
+                   for channel, (_, manifest, _) in complete_channels.items()
+                   for path, document in feed_documents(repository, channel, manifest).items()]
         new_tree = api(endpoint + '/git/trees', {'base_tree': tree, 'tree': entries})['sha']
         commit = api(endpoint + '/git/commits', {'message': f'Publish testing build {policy["versionCode"]}',
                                               'tree': new_tree, 'parents': [head]})['sha']

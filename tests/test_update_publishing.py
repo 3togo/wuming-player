@@ -248,6 +248,34 @@ class UpdatePublishingTest(unittest.TestCase):
                 publisher.publish_public_pair({'repository': '3togo/wuming-player'}, channels)
         first_commit.assert_not_called()
 
+    def test_old_players_get_an_unambiguous_bootstrap_without_new_mirror_rules(self):
+        assets = [dict(mode=m, abi=a, packageName=p,
+                       url=f'https://github.com/3togo/wuming-player/releases/download/tag/{p}-{m}-{a}.apk',
+                       mirrors=['https://github.com/3togo/TV-updates/releases/download/tag/a.apk'])
+                  for m in publisher.MODES for a in publisher.ABIS
+                  for p in (publisher.PACKAGE, publisher.LEGACY_PACKAGE)]
+        for repository in publisher.PUBLIC_REPOSITORIES:
+            documents = publisher.feed_documents(repository, 'debug', dict(code=671, artifacts=assets))
+            self.assertEqual(12, len(documents['channels/player-debug.json']['artifacts']))
+            old = documents['channels/debug.json']['artifacts']
+            self.assertEqual(6, len(old))
+            for mode in publisher.MODES:
+                for abi in publisher.ABIS:
+                    matches = [a for a in old if a['mode'] == mode and a['abi'] == abi]
+                    self.assertEqual(1, len(matches))
+                    self.assertEqual(publisher.PACKAGE, matches[0]['packageName'])
+                    self.assertNotIn('mirrors', matches[0])
+                    self.assertTrue(matches[0]['url'].startswith('https://github.com/' + repository + '/'))
+        self.assertIn('mirrors', assets[0])
+
+    def test_verification_bootstrap_filters_the_verification_identity(self):
+        package = publisher.PACKAGE + '.verification'
+        manifest = dict(artifacts=[dict(packageName=package, url='https://github.com/3togo/wuming-player/releases/download/v/public.apk'),
+                                   dict(packageName=publisher.LEGACY_PACKAGE + '.verification', url='https://github.com/3togo/wuming-player/releases/download/v/legacy.apk')])
+        documents = publisher.feed_documents('3togo/wuming-player', 'verification', manifest, package_name=package)
+        self.assertEqual([package], [a['packageName'] for a in documents['channels/verification.json']['artifacts']])
+        self.assertEqual(2, len(documents['channels/player-verification.json']['artifacts']))
+
     def test_channels_cannot_downgrade_or_replace_an_existing_version(self):
         old = {'code': 642, 'sha256': 'old'}
         publisher.validate_advance(old, dict(old))

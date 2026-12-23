@@ -208,4 +208,19 @@ class UpdateManifestTest {
             UpdateManifest.select(json, "another/repo", "debug", "mobile", "arm64_v8a", "com.wuming.android.tv", 1)
         }
     }
+    @Test fun identityAwarePlayersUseSeparateFeedPathsFromOlderInstallations() {
+        for (channel in listOf("debug", "release", "verification")) {
+            assertEquals("channels/player-$channel.json", UpdateManifest.playerFeedPath(channel))
+        }
+        assertThrows(IllegalArgumentException::class.java) { UpdateManifest.playerFeedPath("../release") }
+    }
+    @Test fun bothPublicRepositoriesAndTheExistingGiteeFallbackRemainAvailable() {
+        val feeds = UpdateManifest.playerFeeds("3togo/wuming-player", "verification")
+        assertEquals(listOf(
+            "https://raw.githubusercontent.com/3togo/wuming-player/refs/heads/release/catalog-testing/channels/player-verification.json",
+            "https://raw.githubusercontent.com/3togo/TV-updates/refs/heads/release/catalog-testing/channels/player-verification.json",
+            "https://gitee.com/freetogo/TV-updates/raw/catalog-testing/channels/verification.json"), feeds)
+        assertEquals(2, UpdateManifest.playerFeeds("3togo/wuming-player", "release").size)
+        assertTrue(UpdateManifest.playerFeeds("", "verification").isEmpty())
+    }
 }
