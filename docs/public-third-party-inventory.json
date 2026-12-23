@@ -60,7 +60,8 @@
         "url": "https://raw.githubusercontent.com/FongMi/TV/f9db62624d97a6593180ac0ac8b6d197375ceb3f/app/libs/forcetech-release.aar",
         "upstreamSha256": "0fb6a1eff9ba4ccf85803bfb72c2d05f4bcacb5ba0b46e474bf9ffbb11e7b926",
         "localSha256": "0fb6a1eff9ba4ccf85803bfb72c2d05f4bcacb5ba0b46e474bf9ffbb11e7b926",
-        "identical": true
+        "identical": true,
+        "upstreamGitBlobSha": "9cdbf08b0d032896557f239de8903813f551e33e"
       },
       "disposition": "Removed from source and production packaging at user request on 2026-10-18; historical origin evidence only."
     },
@@ -74,7 +75,8 @@
         "url": "https://raw.githubusercontent.com/FongMi/TV/f9db62624d97a6593180ac0ac8b6d197375ceb3f/app/libs/jianpian-release.aar",
         "upstreamSha256": "f2e2e18e2ab8980d4755b188c3384b29e7d9a8973d5d7c10be3ed56224bd8702",
         "localSha256": "f2e2e18e2ab8980d4755b188c3384b29e7d9a8973d5d7c10be3ed56224bd8702",
-        "identical": true
+        "identical": true,
+        "upstreamGitBlobSha": "fa77494b5ace16608b327dce1cf1306ed2b4714a"
       },
       "disposition": "Removed from source and production packaging at user request on 2026-10-18; historical origin evidence only."
     },
@@ -92,7 +94,8 @@
         "url": "https://raw.githubusercontent.com/FongMi/TV/f9db62624d97a6593180ac0ac8b6d197375ceb3f/app/libs/thunder-release.aar",
         "upstreamSha256": "a0c212caa235d94011932e00efa5b85c388f678873d31226754a73aa19e88606",
         "localSha256": "a0c212caa235d94011932e00efa5b85c388f678873d31226754a73aa19e88606",
-        "identical": true
+        "identical": true,
+        "upstreamGitBlobSha": "816bb58cc01268a6f4209ed920a16351f2ded832"
       },
       "disposition": "Removed from source and production packaging at user request on 2026-10-18; historical origin evidence only."
     },
@@ -110,7 +113,8 @@
         "url": "https://raw.githubusercontent.com/FongMi/TV/f9db62624d97a6593180ac0ac8b6d197375ceb3f/app/libs/tvbus-release.aar",
         "upstreamSha256": "8ff2a0085c585624ff6a0cd11a6d2d29e428e3bd328f7d8b1780a7bd5895b97d",
         "localSha256": "8ff2a0085c585624ff6a0cd11a6d2d29e428e3bd328f7d8b1780a7bd5895b97d",
-        "identical": true
+        "identical": true,
+        "upstreamGitBlobSha": "e58c69089ca7f649ad208810549c0bacafe7cad1"
       },
       "upstreamLicenseEvidence": {
         "repository": "binstreamio/tvbus.android",
@@ -162,5 +166,12 @@
     "Matching source and full notices must accompany public binary distribution."
   ],
   "embeddedNativeDependencyInventory": "docs/public-native-dependency-inventory.json",
-  "webArtworkInventory": "docs/public-web-artwork-inventory.json"
+  "webArtworkInventory": "docs/public-web-artwork-inventory.json",
+  "sdkRedistributionRecheck": {
+    "reviewedAt": "2026-12-23",
+    "report": "sdk-redistribution-review.md",
+    "upstreamCommit": "f9db62624d97a6593180ac0ac8b6d197375ceb3f",
+    "currentUpstreamInspected": "57c74c1a87445b382e1bb388510ca4a72fd64cc4",
+    "result": "No engine cleared for public redistribution; existing exclusions remain."
+  }
 }

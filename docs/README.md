@@ -15,6 +15,7 @@ behavior, update the topic file and treat verified code as authoritative.
 | File | Content |
 | --- | --- |
 | [reviews/app-improvements-2026-09-25.md](reviews/app-improvements-2026-09-25.md) | Prioritized Android/desktop improvements, stable APP-001–APP-011 IDs, source evidence, acceptance criteria and validation limits |
+| [sdk-redistribution-review.md](sdk-redistribution-review.md) | Upstream license and native-source evidence for ForceTech, JianPian, Thunder and TVBus; current public merge decisions |
 
 ## Architecture and lifecycle
 
