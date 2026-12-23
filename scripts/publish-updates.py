@@ -2,6 +2,7 @@
 """Validate APKs and publish immutable testing releases, then advance the update channels."""
 import argparse
 import base64
+import copy
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import hashlib
 import json
@@ -18,6 +19,8 @@ import fcntl
 ROOT = Path(__file__).resolve().parent.parent
 MODES = ('mobile', 'leanback', 'leanback_lite')
 ABIS = ('arm64_v8a', 'armeabi_v7a')
+LEGACY_PACKAGE = 'com.wuming.android.tv.privateedition'
+PUBLIC_REPOSITORIES = ('3togo/wuming-player', '3togo/TV-updates')
 PACKAGE = runpy.run_path(str(ROOT / 'scripts/edition-config.py'))['application_id'](ROOT)
 
 
@@ -53,14 +56,14 @@ def build_tools():
     return next(p for p in reversed(folders) if (p / 'apksigner').is_file() and (p / 'aapt2').is_file())
 
 
-def inspect(apk, tools, expected_certificate):
+def inspect(apk, tools, expected_certificate, package_name=PACKAGE):
     signature = run(str(tools / 'apksigner'), 'verify', '--print-certs', str(apk))
     certificates = {value.lower() for value in re.findall(r'certificate SHA-256 digest: ([0-9a-fA-F]+)', signature)}
     if certificates != {expected_certificate}:
         raise ValueError(f'{apk.name}: signing certificate differs from the project identity')
     info = run(str(tools / 'aapt2'), 'dump', 'badging', str(apk))
     package = re.search(r"package: name='([^']+)' versionCode='(\d+)' versionName='([^']+)'", info)
-    if not package or package[1] != PACKAGE:
+    if not package or package[1] != package_name:
         raise ValueError(f'{apk.name}: unexpected application ID')
     return int(package[2]), package[3], 'application-debuggable' in info
 
@@ -70,7 +73,7 @@ def checksum(path):
         return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
-def prepare(root=ROOT, selected_channels=('debug', 'release'), modes=MODES, build_identity=None):
+def prepare(root=ROOT, selected_channels=('debug', 'release'), modes=MODES, build_identity=None, include_legacy=False):
     policy = json.loads((root / 'updates.json').read_text())
     if run('git', '-C', str(root), 'status', '--porcelain'):
         print('Note: checkout has local changes; validating the built APKs directly.', file=sys.stderr)
@@ -92,21 +95,37 @@ def prepare(root=ROOT, selected_channels=('debug', 'release'), modes=MODES, buil
         manifest = dict(schema=1, channel=channel, code=policy['versionCode'],
                         name=policy['versionName'], desc='Testing build', commit=commit, artifacts=[])
         paths = []
-        for mode in modes:
-            for abi in ABIS:
-                name = f'{mode}-{abi}-{stamp}.apk'
-                apk = root / channel / name
-                print(f'Validating {channel}: {name}', flush=True)
-                code, version, debuggable = inspect(apk, tools, policy['certificateSha256'])
-                if code != policy['versionCode'] or version != f'{policy["versionName"]}({stamp})' or debuggable != (channel == 'debug'):
-                    raise ValueError(f'{apk}: wrong version or build channel')
-                manifest['artifacts'].append(dict(mode=mode, abi=abi, packageName=PACKAGE,
-                    url=f'https://github.com/{policy["repository"]}/releases/download/{tag}/{name}',
-                    sha256=checksum(apk),
-                    certificateSha256=policy['certificateSha256']))
-                paths.append(apk)
+        for package_name, prefix in identities(include_legacy):
+            for mode in modes:
+                for abi in ABIS:
+                    name = f'{prefix}{mode}-{abi}-{stamp}.apk'
+                    apk = root / channel / name
+                    print(f'Validating {channel}: {name}', flush=True)
+                    code, version, debuggable = inspect_identity(apk, tools, policy['certificateSha256'], package_name)
+                    if code != policy['versionCode'] or version != f'{policy["versionName"]}({stamp})' or debuggable != (channel == 'debug'):
+                        raise ValueError(f'{apk}: wrong version or build channel')
+                    manifest['artifacts'].append(dict(mode=mode, abi=abi, packageName=package_name,
+                        url=f'https://github.com/{policy["repository"]}/releases/download/{tag}/{name}',
+                        sha256=checksum(apk),
+                        certificateSha256=policy['certificateSha256']))
+                    paths.append(apk)
         result[channel] = (tag, manifest, paths)
     return policy, result
+
+
+def identities(include_legacy):
+    return [(PACKAGE, '')] + ([(LEGACY_PACKAGE, 'legacy-private-')] if include_legacy else [])
+
+
+def inspect_identity(apk, tools, certificate, package_name):
+    return inspect(apk, tools, certificate) if package_name == PACKAGE else inspect(apk, tools, certificate, package_name)
+
+
+def complete_artifacts(artifacts):
+    packages = {a['packageName'] for a in artifacts}
+    expected = {(mode, abi, package) for mode in MODES for abi in ABIS for package in packages}
+    actual = [(a['mode'], a['abi'], a['packageName']) for a in artifacts]
+    return PACKAGE in packages and packages <= {PACKAGE, LEGACY_PACKAGE} and len(actual) == len(set(actual)) and set(actual) == expected
 
 
 def next_version(policy):
@@ -127,7 +146,7 @@ def next_version(policy):
     return highest + 1
 
 
-def build_next_version(root, selected_channels, modes, allow_dirty=False, next_code=None):
+def build_next_version(root, selected_channels, modes, allow_dirty=False, next_code=None, include_legacy=False):
     # Fail before remote version lookup or any expensive Gradle work. Keep the
     # Gradle guard too, since the checkout can change after this preflight.
     if 'release' in selected_channels and not allow_dirty:
@@ -153,24 +172,30 @@ def build_next_version(root, selected_channels, modes, allow_dirty=False, next_c
                     '--console=plain']
     if allow_dirty:
         gradle_args.append('-PallowDirtyRelease=true')
-    subprocess.run(gradle_args, cwd=root, check=True)
-    stamp = version_stamp(root)
-    tools = build_tools()
-    copies = []
-    for channel in selected_channels:
-        for mode in modes:
-            for abi in ABIS:
-                name = f'{mode}-{abi}-{stamp}.apk'
-                matches = list((root / 'app/build/outputs/apk').glob(f'**/{channel}/{name}'))
-                if len(matches) != 1:
-                    raise ValueError(f'Expected exactly one freshly built {name} for {channel}')
-                code, version, debug = inspect(matches[0], tools, policy['certificateSha256'])
-                if (code, version, debug) != (next_code, f'{policy["versionName"]}({stamp})', channel == 'debug'):
-                    raise ValueError(f'{name}: build did not produce the requested version')
-                copies.append((matches[0], root / channel / name))
-    for source, destination in copies:
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(source, destination)
+    stamp = None
+    tools = None
+    for package_name, prefix in identities(include_legacy):
+        command = gradle_args + (['-PwumingLegacyPrivateIdentity=true'] if prefix else [])
+        subprocess.run(command, cwd=root, check=True)
+        if stamp is None:
+            stamp = version_stamp(root)
+            tools = build_tools()
+        # Retain each identity before the next build reuses AGP's output paths.
+        copies = []
+        for channel in selected_channels:
+            for mode in modes:
+                for abi in ABIS:
+                    name = f'{mode}-{abi}-{stamp}.apk'
+                    matches = list((root / 'app/build/outputs/apk').glob(f'**/{channel}/{name}'))
+                    if len(matches) != 1:
+                        raise ValueError(f'Expected exactly one freshly built {name} for {channel}')
+                    code, version, debug = inspect_identity(matches[0], tools, policy['certificateSha256'], package_name)
+                    if (code, version, debug) != (next_code, f'{policy["versionName"]}({stamp})', channel == 'debug'):
+                        raise ValueError(f'{name}: build did not produce the requested version')
+                    copies.append((matches[0], root / channel / (prefix + name)))
+        for source, destination in copies:
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, destination)
     policy['versionCode'] = next_code
     fd, temporary = tempfile.mkstemp(prefix='.updates-', dir=root)
     try:
@@ -257,7 +282,7 @@ def publish(policy, channels, advance_feed=True):
     complete_channels = {}
     for channel, (tag, manifest, paths) in channels.items():
         print(f'Preparing {channel} publication: {tag}', flush=True)
-        complete = {(a['mode'], a['abi']) for a in manifest['artifacts']} == {(m, a) for m in MODES for a in ABIS}
+        complete = complete_artifacts(manifest['artifacts'])
         try:
             existing = api(endpoint + '/contents/channels/' + channel + '.json?ref=main')
         except subprocess.CalledProcessError as error:
@@ -270,8 +295,8 @@ def publish(policy, channels, advance_feed=True):
             elif old['code'] > manifest['code']:
                 raise ValueError('Cannot upload a version older than the live channel')
             elif old['code'] == manifest['code']:
-                old_assets = {(a['mode'], a['abi']): a for a in old['artifacts']}
-                if any(old_assets.get((a['mode'], a['abi'])) != a for a in manifest['artifacts']):
+                old_assets = {(a['mode'], a['abi'], a['packageName']): a for a in old['artifacts']}
+                if any(old_assets.get((a['mode'], a['abi'], a['packageName'])) != a for a in manifest['artifacts']):
                     raise ValueError('Increment versionCode before publishing different APKs')
         release = find_release(endpoint, tag)
         if release is None:
@@ -316,12 +341,32 @@ def publish(policy, channels, advance_feed=True):
 
 
 
+def publish_public_pair(policy, channels):
+    if policy['repository'] not in PUBLIC_REPOSITORIES:
+        raise ValueError('Public mirrors are limited to the two configured player repositories')
+    mirror = next(repo for repo in PUBLIC_REPOSITORIES if repo != policy['repository'])
+    channels = copy.deepcopy(channels)
+    for _, manifest, _ in channels.values():
+        for artifact in manifest['artifacts']:
+            artifact['mirrors'] = [artifact['url'].replace(
+                f"https://github.com/{policy['repository']}/", f'https://github.com/{mirror}/', 1)]
+    # Verify both immutable copies before either channel can advertise them.
+    primary_commit = publish(policy, channels, advance_feed=False)
+    mirror_commit = publish({**policy, 'repository': mirror}, channels, advance_feed=False)
+    if primary_commit is not None:
+        primary_commit()
+    if mirror_commit is not None:
+        mirror_commit()
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--publish', action='store_true', help='Upload verified APKs and advance both public update channels')
     parser.add_argument('--build-root', type=Path, default=ROOT, help='Checkout containing the built APKs (local changes are allowed)')
     parser.add_argument('--build-next-version', action='store_true', help='Increment version and build selected APKs before publishing')
     parser.add_argument('--allow-dirty', action='store_true', help='Allow release builds with uncommitted changes')
+    parser.add_argument('--include-legacy-private', action='store_true', help='Build and publish SDK-free APKs for both installed player identities')
+    parser.add_argument('--public-mirror', action='store_true', help='Verify releases in both public GitHub repositories before advancing feeds')
     channel = parser.add_mutually_exclusive_group()
     channel.add_argument('--debug', action='store_true')
     channel.add_argument('--release', action='store_true')
@@ -345,10 +390,13 @@ if __name__ == '__main__':
         if args.build_next_version:
             if not args.publish:
                 raise ValueError('--build-next-version requires --publish')
-            build_next_version(root, selected_channels, modes, allow_dirty=args.allow_dirty)
-        policy, channels = prepare(args.build_root.resolve(), selected_channels, modes)
+            build_next_version(root, selected_channels, modes, allow_dirty=args.allow_dirty, include_legacy=args.include_legacy_private)
+        policy, channels = prepare(args.build_root.resolve(), selected_channels, modes, include_legacy=args.include_legacy_private)
         if args.publish:
-            publish(policy, channels)
+            if args.public_mirror:
+                publish_public_pair(policy, channels)
+            else:
+                publish(policy, channels)
         else:
             print(f'Validated {sum(len(paths) for _, _, paths in channels.values())} APKs: package, channel, version, and pinned signing certificate.')
     except (ValueError, OSError) as error:

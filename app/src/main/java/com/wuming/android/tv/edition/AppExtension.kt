@@ -1,6 +1,5 @@
 package com.wuming.android.tv.edition
 
-import android.app.Activity
 import com.github.catvod.utils.Path
 import com.wuming.android.tv.BuildConfig
 import com.wuming.android.tv.bean.Episode
@@ -16,13 +15,16 @@ interface AppExtension {
     fun serverProcesses(): List<Process> = emptyList()
     fun initialize() {}
 
-    /** Opens edition-specific update settings; false keeps the standard update check. */
-    fun openUpdateSettings(activity: Activity): Boolean = false
-
     /** Worker-thread operation. A non-null message describes a deferred deletion. */
     fun clearCache(): String? {
         CacheTree.children(Path.cache()).forEach { CacheTree.delete(it) }
-        return null
+        return try {
+            if (com.wuming.android.tv.player.extractor.CompanionEngines.clearCache()) {
+                com.wuming.android.tv.utils.ResUtil.getString(com.wuming.android.tv.R.string.engine_cache_clear_deferred)
+            } else null
+        } catch (_: java.io.IOException) {
+            com.wuming.android.tv.utils.ResUtil.getString(com.wuming.android.tv.R.string.engine_cache_clear_unavailable)
+        }
     }
 }
 

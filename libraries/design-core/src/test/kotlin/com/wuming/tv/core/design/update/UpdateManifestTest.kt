@@ -173,4 +173,39 @@ class UpdateManifestTest {
         assertThrows(IllegalArgumentException::class.java) { select(root.toString()) }
         assertEquals(1, select()!!.urls.size)
     }
+
+    @Test fun onePublicFeedSelectsTheInstalledIdentityWithoutCrossInstalling() {
+        val root = JsonParser.parseString(manifest()).asJsonObject
+        val publicPackage = "com.wuming.android.tv.publicedition.verification"
+        val legacyPackage = "com.wuming.android.tv.privateedition.verification"
+        root.addProperty("channel", "verification")
+        val assets = root.getAsJsonArray("artifacts")
+        val first = assets[0].asJsonObject
+        first.addProperty("packageName", publicPackage)
+        first.addProperty("url", "https://github.com/3togo/wuming-player/releases/download/v/a.apk")
+        val second = first.deepCopy()
+        second.addProperty("packageName", legacyPackage)
+        second.addProperty("url", "https://github.com/3togo/TV-updates/releases/download/v/private-identity.apk")
+        second.addProperty("sha256", "c".repeat(64))
+        assets.add(second)
+        fun choose(pkg: String) = UpdateManifest.select(root.toString(), "3togo/wuming-player",
+            "verification", "mobile", "arm64_v8a", pkg, 1)
+        assertEquals("a".repeat(64), choose(publicPackage)!!.sha256)
+        assertEquals("c".repeat(64), choose(legacyPackage)!!.sha256)
+        assertThrows(IllegalArgumentException::class.java) { choose("com.other.player.verification") }
+        assets.add(second.deepCopy())
+        assertThrows(IllegalArgumentException::class.java) { choose(legacyPackage) }
+        assertNotNull(choose(publicPackage))
+    }
+
+    @Test fun publicRepositoryPairDoesNotAuthorizeUnrelatedRepositories() {
+        assertEquals("3togo/TV-updates", UpdateManifest.githubMirror("3togo/wuming-player"))
+        assertEquals("3togo/wuming-player", UpdateManifest.githubMirror("3togo/TV-updates"))
+        assertNull(UpdateManifest.githubMirror("another/repo"))
+        val json = manifest().replace("3togo/TV-updates", "3togo/wuming-player")
+        assertNotNull(select(json))
+        assertThrows(IllegalArgumentException::class.java) {
+            UpdateManifest.select(json, "another/repo", "debug", "mobile", "arm64_v8a", "com.wuming.android.tv", 1)
+        }
+    }
 }

@@ -1,5 +1,8 @@
 # Public SDK removal — 2026-10-18
 
+For the current optional cross-app integration, see [the engine companion](engine-companion.md).
+This dated note records removal from the player itself; SDKs remain excluded from public APKs.
+
 At the maintainer's request, ForceTech, JianPian, Thunder and TVBus are removed
 rather than shipped with unresolved redistribution permissions.
 

@@ -1,0 +1,8 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="com.wuming.android.privateengines.permission.BIND" />
+    <uses-permission android:name="com.wuming.android.privateengines.verification.permission.BIND" />
+    <queries>
+        <package android:name="com.wuming.android.privateengines" />
+        <package android:name="com.wuming.android.privateengines.verification" />
+    </queries>
+</manifest>

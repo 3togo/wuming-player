@@ -16,3 +16,11 @@ if (!(wumingEdition.displayName instanceof String) || wumingEdition.displayName.
         !wumingEdition.pushSchemes.every { it ==~ /[a-z][a-z0-9+.-]*/ }) {
     throw new GradleException('Invalid edition identity or protocol configuration')
 }
+
+// SDK-free compatibility builds preserve the installed private player's data and identity.
+// They contain the same public player code and use the public update repository.
+if (providers.gradleProperty('wumingLegacyPrivateIdentity').orElse('false').get().toBoolean()) {
+    if (editionText != null) throw new GradleException('Legacy identity builds must use the public checkout without private extensions.')
+    wumingEdition.applicationId = 'com.wuming.android.tv.privateedition'
+    wumingEdition.helperSuffix = 'privateedition'
+}

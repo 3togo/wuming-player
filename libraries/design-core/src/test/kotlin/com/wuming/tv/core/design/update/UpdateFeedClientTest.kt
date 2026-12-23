@@ -34,4 +34,29 @@ class UpdateFeedClientTest {
         assertThrows(IOException::class.java) { check(http { 200 to "x".repeat(1024 * 1024 + 1) }) }
         assertThrows(IOException::class.java) { check(http { 200 to "<html>error</html>" }) }
     }
+
+    @Test fun bothPlayerIdentitiesUsePublicRequestsWithoutAnAccessToken() {
+        val ids = listOf("com.wuming.android.tv.publicedition.verification", "com.wuming.android.tv.privateedition.verification")
+        val root = com.google.gson.JsonParser.parseString(manifest(2)).asJsonObject
+        root.addProperty("channel", "verification")
+        val first = root.getAsJsonArray("artifacts")[0].asJsonObject
+        first.addProperty("packageName", ids[0])
+        val second = first.deepCopy()
+        second.addProperty("packageName", ids[1])
+        root.getAsJsonArray("artifacts").add(second)
+        val requests = java.util.concurrent.atomic.AtomicInteger()
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            assertNull(chain.request().header("Authorization"))
+            assertNull(chain.request().header("Cookie"))
+            requests.incrementAndGet()
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200)
+                .message("fixture").body(root.toString().toResponseBody()).build()
+        }.build()
+        for (id in ids) {
+            val selected = UpdateFeedClient({ null }).check(listOf("https://public.example/feed"),
+                "3togo/wuming-player", "verification", "mobile", "arm64_v8a", id, 1, http)
+            assertEquals(id, selected!!.packageName)
+        }
+        assertEquals(2, requests.get())
+    }
 }

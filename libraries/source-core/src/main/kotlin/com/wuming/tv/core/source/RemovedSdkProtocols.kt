@@ -9,7 +9,7 @@ object RemovedSdkProtocols {
         val raw = value?.trim().orEmpty()
         val scheme = raw.substringBefore(':', "").lowercase(Locale.ROOT)
         if (scheme in setOf("ftp", "magnet", "ed2k", "thunder", "tvbus", "mitv",
-                "jianpian", "tvbox-xg", "xg", "xgplay") || scheme.matches(Regex("p[2-9]p"))) return true
+                "jianpian", "tvbox-xg", "xg", "xgplay", EngineCompanionProtocol.EPISODE_SCHEME) || scheme.matches(Regex("p[2-9]p"))) return true
         // Torrent URLs formerly invoked the removed native episode-expansion path.
         return raw.substringBefore('|').substringBefore(';').substringBefore('?')
             .substringBefore('#').endsWith(".torrent", ignoreCase = true)

@@ -12,6 +12,10 @@ data class UpdateArtifact(
 )
 
 object UpdateManifest {
+    private val PUBLIC_REPOSITORIES = setOf("3togo/wuming-player", "3togo/TV-updates")
+    @JvmStatic fun githubMirror(repository: String): String? =
+        if (repository in PUBLIC_REPOSITORIES) PUBLIC_REPOSITORIES.first { it != repository } else null
+
     private const val GITEE_REPOSITORY = "freetogo/TV-updates"
 
     @JvmStatic
@@ -33,9 +37,9 @@ object UpdateManifest {
         if (code <= installedCode) return null
         val artifacts = root["artifacts"]?.asJsonArray ?: throw IllegalArgumentException("Missing artifacts array")
         val asset = artifacts.mapNotNull { runCatching { it.asJsonObject }.getOrNull() }.singleOrNull {
-            it["mode"]?.asString == mode && it["abi"]?.asString == abi
+            it["mode"]?.asString == mode && it["abi"]?.asString == abi &&
+                it["packageName"]?.asString == packageName
         } ?: throw IllegalArgumentException("No matching artifact for mode=$mode abi=$abi")
-        require(asset["packageName"]?.asString == packageName)
         val url = asset["url"]?.asString ?: throw IllegalArgumentException("Missing artifact URL")
         val urls = (listOf(url) + (asset["mirrors"]?.asJsonArray?.mapNotNull { runCatching { it.asString }.getOrNull() } ?: emptyList())).distinct()
         require(urls.size <= 2) { "Too many update mirrors" }
@@ -62,7 +66,11 @@ object UpdateManifest {
     private fun validateUrl(url: String, repository: String, channel: String) {
         val uri = URI(url)
         val trustedRepository = when (uri.host) {
-            "github.com" -> repository
+            "github.com" -> {
+                val ownerAndRepo = uri.rawPath.split('/').drop(1).take(2).joinToString("/")
+                if (ownerAndRepo == repository ||
+                    (repository in PUBLIC_REPOSITORIES && ownerAndRepo in PUBLIC_REPOSITORIES)) ownerAndRepo else null
+            }
             "gitee.com" -> if (repository == "3togo/TV-updates" || giteeFeed(repository, channel) != null)
                 GITEE_REPOSITORY else null
             else -> null
