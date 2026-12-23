@@ -22,6 +22,7 @@
 
     <!-- Vod -->
     <string name="vod_home">Home</string>
+    <string name="play_info_corner_hint">With controls hidden, tap the top-right corner to hide or show playback info and the clock</string>
 
     <!-- Detail -->
     <string name="detail_flag">Flag</string>

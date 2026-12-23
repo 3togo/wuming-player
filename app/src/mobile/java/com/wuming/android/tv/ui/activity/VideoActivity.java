@@ -97,6 +97,7 @@ public class VideoActivity extends BaseVideoActivity implements CustomKeyDown.Li
     private CustomKeyDown mKeyDown;
     private boolean rotate;
     private boolean uiStarted;
+    private boolean mHideFullscreenOverlay;
     private Runnable mSetTrafficRunnable;
     private Runnable mSetOrientRunnable;
     private CastController mCast;
@@ -647,6 +648,7 @@ public class VideoActivity extends BaseVideoActivity implements CustomKeyDown.Li
     protected void enterFullscreen() {
         if (isFullscreen()) return;
         setFullscreen(true);
+        Util.hideSystemUI(this);
         updateVideoInfo();
         setTransition();
         mBinding.shadow.setVisibility(View.GONE);
@@ -662,6 +664,7 @@ public class VideoActivity extends BaseVideoActivity implements CustomKeyDown.Li
     protected void exitFullscreen() {
         if (!isFullscreen()) return;
         setFullscreen(false);
+        Util.showSystemUI(this);
         updateVideoInfo();
         setTransition();
         mBinding.shadow.setVisibility(View.VISIBLE);
@@ -759,13 +762,20 @@ public class VideoActivity extends BaseVideoActivity implements CustomKeyDown.Li
         mBinding.control.back.setVisibility(isLock() ? View.GONE : View.VISIBLE);
         mBinding.control.top.setVisibility(isLock() ? View.GONE : View.VISIBLE);
         mBinding.control.getRoot().setVisibility(View.VISIBLE);
+        updatePlaybackOverlayVisibility();
         setR1Callback();
     }
 
     @Override
     protected void hideControl() {
         mBinding.control.getRoot().setVisibility(View.GONE);
+        updatePlaybackOverlayVisibility();
         App.removeCallbacks(mHideControlRunnable);
+    }
+
+    private void updatePlaybackOverlayVisibility() {
+        boolean hideOverlay = isFullscreen() && mHideFullscreenOverlay && isGone(mBinding.control.getRoot());
+        mBinding.playbackOverlay.setVisibility(hideOverlay ? View.GONE : View.VISIBLE);
     }
 
     private void hideSheet() {
@@ -1049,7 +1059,15 @@ public class VideoActivity extends BaseVideoActivity implements CustomKeyDown.Li
     }
 
     @Override
-    public void onSingleTap() {
+    public void onSingleTap(float x, float y, boolean edge) {
+        if (isFullscreen() && isGone(mBinding.control.getRoot()) && !isLock() && !isInPictureInPictureMode()
+                && x >= mBinding.video.getWidth() - getResources().getDimensionPixelSize(R.dimen.vs_96)
+                && y <= getResources().getDimensionPixelSize(R.dimen.vs_64)) {
+            mHideFullscreenOverlay = !mHideFullscreenOverlay;
+            updatePlaybackOverlayVisibility();
+            return;
+        }
+        if (edge) return;
         if (isVisible(mBinding.control.getRoot())) hideControl();
         else showControl();
     }

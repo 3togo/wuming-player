@@ -154,12 +154,10 @@ open class CustomKeyDown private constructor(
     }
 
     override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
-        if (isMultiple(e) || isEdge(e) ||
-            changeScale
-        ) {
+        if (isMultiple(e) || changeScale) {
             return true
         }
-        listener.onSingleTap()
+        listener.onSingleTap(e.x, e.y, isEdge(e))
         return true
     }
 
@@ -308,7 +306,7 @@ open class CustomKeyDown private constructor(
 
         fun onFlingDown()
 
-        fun onSingleTap()
+        fun onSingleTap(x: Float, y: Float, edge: Boolean)
 
         fun onDoubleTap()
 

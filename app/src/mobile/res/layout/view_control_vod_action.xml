@@ -127,7 +127,8 @@
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/actionInfo"
             style="@style/Control"
-            android:text="@string/play_info" >
+            android:text="@string/play_info"
+            android:tooltipText="@string/play_info_corner_hint" >
             <tag android:id="@id/tag_typography_role" android:value="label" />
         </com.google.android.material.textview.MaterialTextView>
 

@@ -1099,8 +1099,8 @@ public class MobileLiveActivity extends PlaybackActivity implements CustomKeyDow
     }
 
     @Override
-    public void onSingleTap() {
-        onToggle();
+    public void onSingleTap(float x, float y, boolean edge) {
+        if (!edge) onToggle();
     }
 
     @Override

@@ -54,7 +54,9 @@ object Util {
 
     @JvmStatic
     fun showSystemUI(window: Window) {
-        WindowCompat.getInsetsController(window, window.decorView).show(WindowInsetsCompat.Type.systemBars())
+        val insets = WindowCompat.getInsetsController(window, window.decorView)
+        insets.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
+        insets.show(WindowInsetsCompat.Type.systemBars())
     }
 
     @JvmStatic
