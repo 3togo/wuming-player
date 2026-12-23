@@ -1,37 +1,64 @@
 {
   "schema": 1,
   "channel": "verification",
-  "code": 670,
-  "name": "6.4.5 Catalog Testing 7",
-  "desc": "Mobile fullscreen hides Android system bars. Tap the top-right corner with playback controls hidden to toggle playback info and the clock.",
-  "commit": "fffbc4e06f8963a6a05f5e2fcc8ccf3fcc0b14e6",
+  "code": 671,
+  "name": "6.4.5 SDK-free Player Preview 671",
+  "desc": "Normal player startup and token-free public updates. Optional SDK engines require a separate privately distributed companion. Device playback and migration tests remain pending.",
+  "commit": "505dd75a116a925b050bd473d441828517bec773",
   "artifacts": [
-    {
-      "mode": "mobile",
-      "abi": "arm64_v8a",
-      "packageName": "com.wuming.android.tv.publicedition.verification",
-      "url": "https://github.com/3togo/wuming-player/releases/download/v6.4.5-catalog-testing.7/mobile-arm64_v8a-20261223fffb.apk",
-      "sha256": "d43dde6406e9a78b60b2d1a52ef581bbb9d7080f9629e8cfa37b6989ab84ba05",
-      "certificateSha256": "43835468ebb93b20aa34c1fc12775583f1b6b6280ff87826b0ef6b1425a1795b",
-      "size": 50983583
-    },
     {
       "mode": "leanback",
       "abi": "arm64_v8a",
       "packageName": "com.wuming.android.tv.publicedition.verification",
-      "url": "https://github.com/3togo/wuming-player/releases/download/v6.4.5-catalog-testing.7/leanback-arm64_v8a-20261223fffb.apk",
-      "sha256": "43eb1c84bc48462cf69a4c0f451ca4261220661dbad854089db29f47bc547752",
+      "sha256": "c73f2d9a0aae8d2ed8053f947d61b245094b4122e2c16fef261f1d266fd0349d",
       "certificateSha256": "43835468ebb93b20aa34c1fc12775583f1b6b6280ff87826b0ef6b1425a1795b",
-      "size": 51919109
+      "size": 51938065,
+      "url": "https://github.com/3togo/wuming-player/releases/download/v6.4.5-player-preview.671/public-leanback-arm64_v8a-20261223505d.apk"
     },
     {
       "mode": "leanback",
       "abi": "armeabi_v7a",
       "packageName": "com.wuming.android.tv.publicedition.verification",
-      "url": "https://github.com/3togo/wuming-player/releases/download/v6.4.5-catalog-testing.7/leanback-armeabi_v7a-20261223fffb.apk",
-      "sha256": "a5f43d327d594684d437e64207a335c45fa99ca289e1be3adb64d3c00e260091",
+      "sha256": "cc7769b69558ca8f8a1c5baa56f00f5111f88ecd44637ea10212df59fbfd58ee",
       "certificateSha256": "43835468ebb93b20aa34c1fc12775583f1b6b6280ff87826b0ef6b1425a1795b",
-      "size": 47188473
+      "size": 47207541,
+      "url": "https://github.com/3togo/wuming-player/releases/download/v6.4.5-player-preview.671/public-leanback-armeabi_v7a-20261223505d.apk"
+    },
+    {
+      "mode": "leanback_lite",
+      "abi": "arm64_v8a",
+      "packageName": "com.wuming.android.tv.publicedition.verification",
+      "sha256": "18296057002e314576dfe34fa221ecd2ca60231a770dea5ec900844e534a1f84",
+      "certificateSha256": "43835468ebb93b20aa34c1fc12775583f1b6b6280ff87826b0ef6b1425a1795b",
+      "size": 51719822,
+      "url": "https://github.com/3togo/wuming-player/releases/download/v6.4.5-player-preview.671/public-leanback_lite-arm64_v8a-20261223505d.apk"
+    },
+    {
+      "mode": "leanback_lite",
+      "abi": "armeabi_v7a",
+      "packageName": "com.wuming.android.tv.publicedition.verification",
+      "sha256": "6c2d19e4a4e70ac39e697994a9c9a31651ecbdae3d7fe66f8043791fb7dee601",
+      "certificateSha256": "43835468ebb93b20aa34c1fc12775583f1b6b6280ff87826b0ef6b1425a1795b",
+      "size": 46989302,
+      "url": "https://github.com/3togo/wuming-player/releases/download/v6.4.5-player-preview.671/public-leanback_lite-armeabi_v7a-20261223505d.apk"
+    },
+    {
+      "mode": "mobile",
+      "abi": "arm64_v8a",
+      "packageName": "com.wuming.android.tv.publicedition.verification",
+      "sha256": "938980a2ac20c8a11c797a9511c5ebfbe97b2c22db01372e8b009b1f66741d79",
+      "certificateSha256": "43835468ebb93b20aa34c1fc12775583f1b6b6280ff87826b0ef6b1425a1795b",
+      "size": 51002559,
+      "url": "https://github.com/3togo/wuming-player/releases/download/v6.4.5-player-preview.671/public-mobile-arm64_v8a-20261223505d.apk"
+    },
+    {
+      "mode": "mobile",
+      "abi": "armeabi_v7a",
+      "packageName": "com.wuming.android.tv.publicedition.verification",
+      "sha256": "229743e2e0def805d9cc23702d59e25cfdc63a2cfefdfcbb6b81e0ff1bd3f917",
+      "certificateSha256": "43835468ebb93b20aa34c1fc12775583f1b6b6280ff87826b0ef6b1425a1795b",
+      "size": 46272039,
+      "url": "https://github.com/3togo/wuming-player/releases/download/v6.4.5-player-preview.671/public-mobile-armeabi_v7a-20261223505d.apk"
     }
   ]
 }
