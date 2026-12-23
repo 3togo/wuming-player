@@ -1,46 +1,37 @@
 {
   "schema": 1,
   "channel": "verification",
-  "code": 669,
-  "name": "6.4.5 Catalog Testing 6",
-  "desc": "Removes the premature OpenDrive warning when playing AI drama episodes.",
-  "commit": "fa8cd6cddc500c703f0919594e31e3a3b0328943",
+  "code": 670,
+  "name": "6.4.5 Catalog Testing 7",
+  "desc": "Mobile fullscreen hides Android system bars. Tap the top-right corner with playback controls hidden to toggle playback info and the clock.",
+  "commit": "fffbc4e06f8963a6a05f5e2fcc8ccf3fcc0b14e6",
   "artifacts": [
     {
       "mode": "mobile",
       "abi": "arm64_v8a",
       "packageName": "com.wuming.android.tv.publicedition.verification",
-      "url": "https://github.com/3togo/wuming-player/releases/download/v6.4.5-catalog-testing.6/mobile-arm64_v8a-20261222fa8c.apk",
-      "mirrors": [
-        "https://gitee.com/freetogo/TV-updates/releases/download/v6.4.5-catalog-testing.6/mobile-arm64_v8a-20261222fa8c.apk"
-      ],
-      "sha256": "75b09a0888d74da0222d8fb80bca06478c4e22998bc29b488538461932187502",
+      "url": "https://github.com/3togo/wuming-player/releases/download/v6.4.5-catalog-testing.7/mobile-arm64_v8a-20261223fffb.apk",
+      "sha256": "d43dde6406e9a78b60b2d1a52ef581bbb9d7080f9629e8cfa37b6989ab84ba05",
       "certificateSha256": "43835468ebb93b20aa34c1fc12775583f1b6b6280ff87826b0ef6b1425a1795b",
-      "size": 50837783
+      "size": 50983583
     },
     {
       "mode": "leanback",
       "abi": "arm64_v8a",
       "packageName": "com.wuming.android.tv.publicedition.verification",
-      "url": "https://github.com/3togo/wuming-player/releases/download/v6.4.5-catalog-testing.6/leanback-arm64_v8a-20261222fa8c.apk",
-      "mirrors": [
-        "https://gitee.com/freetogo/TV-updates/releases/download/v6.4.5-catalog-testing.6/leanback-arm64_v8a-20261222fa8c.apk"
-      ],
-      "sha256": "d26d857bf7af6d04b005b6ad4edb668edc09f8fc3c99b0d32cf5e3a1baccadcf",
+      "url": "https://github.com/3togo/wuming-player/releases/download/v6.4.5-catalog-testing.7/leanback-arm64_v8a-20261223fffb.apk",
+      "sha256": "43eb1c84bc48462cf69a4c0f451ca4261220661dbad854089db29f47bc547752",
       "certificateSha256": "43835468ebb93b20aa34c1fc12775583f1b6b6280ff87826b0ef6b1425a1795b",
-      "size": 51773881
+      "size": 51919109
     },
     {
       "mode": "leanback",
       "abi": "armeabi_v7a",
       "packageName": "com.wuming.android.tv.publicedition.verification",
-      "url": "https://github.com/3togo/wuming-player/releases/download/v6.4.5-catalog-testing.6/leanback-armeabi_v7a-20261222fa8c.apk",
-      "mirrors": [
-        "https://gitee.com/freetogo/TV-updates/releases/download/v6.4.5-catalog-testing.6/leanback-armeabi_v7a-20261222fa8c.apk"
-      ],
-      "sha256": "e6c6e3ace20b9cc849a977a59bb357cfcdddf5e5490c28de531263c5a5ffeeb1",
+      "url": "https://github.com/3togo/wuming-player/releases/download/v6.4.5-catalog-testing.7/leanback-armeabi_v7a-20261223fffb.apk",
+      "sha256": "a5f43d327d594684d437e64207a335c45fa99ca289e1be3adb64d3c00e260091",
       "certificateSha256": "43835468ebb93b20aa34c1fc12775583f1b6b6280ff87826b0ef6b1425a1795b",
-      "size": 47043241
+      "size": 47188473
     }
   ]
 }
