@@ -45,6 +45,19 @@
     </androidx.core.widget.NestedScrollView>
 
     <com.google.android.material.textview.MaterialTextView
+        android:id="@+id/mirrorHost"
+        style="@style/DialogButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_weight="0"
+        android:layout_marginBottom="@dimen/vs_16"
+        android:visibility="gone"
+        tools:visibility="visible"
+        android:textSize="@dimen/font_body" >
+        <tag android:id="@id/tag_typography_role" android:value="body" />
+    </com.google.android.material.textview.MaterialTextView>
+
+    <com.google.android.material.textview.MaterialTextView
         android:id="@+id/backgroundDownload"
         style="@style/DialogButton"
         android:layout_width="match_parent"

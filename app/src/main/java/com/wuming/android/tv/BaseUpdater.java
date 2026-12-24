@@ -25,9 +25,12 @@ import com.wuming.android.tv.utils.UpdateDownload;
 import com.github.catvod.utils.Path;
 
 import com.wuming.tv.core.design.update.UpdateArtifact;
+import com.wuming.tv.core.design.update.UpdateManifest;
 
 import java.io.File;
 import java.lang.ref.WeakReference;
+import java.net.URI;
+import java.util.Collections;
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -126,6 +129,8 @@ public abstract class BaseUpdater implements Download.Callback, DefaultLifecycle
         confirmButton().setOnClickListener(this::confirm);
         cancelButton().setOnClickListener(this::cancel);
         binding.backgroundDownload.setOnClickListener(view -> startDownload(true));
+        binding.mirrorHost.setOnClickListener(view -> toggleMirrorHost());
+        updateMirrorButton();
         BackgroundPlayerUpdate.observeState().observeForever(backgroundObserver);
         if (binding == null) return;
         if (confirmButton().isEnabled()) confirmButton().requestFocus();
@@ -184,8 +189,35 @@ public abstract class BaseUpdater implements Download.Callback, DefaultLifecycle
         }
         confirmButton().setEnabled(false);
         binding.backgroundDownload.setEnabled(false);
+        binding.mirrorHost.setEnabled(false);
         download = request;
         download.start(this);
+    }
+
+    private String alternateMirrorHost() {
+        String current = URI.create(artifact.getUrl()).getHost();
+        String alternate = "gitee.com".equals(current) ? "github.com" : "gitee.com";
+        for (String url : artifact.getUrls()) {
+            if (alternate.equals(URI.create(url).getHost())) return alternate;
+        }
+        return null;
+    }
+
+    private void updateMirrorButton() {
+        boolean available = BackgroundPlayerUpdate.observeState().getValue() == null && alternateMirrorHost() != null;
+        binding.mirrorHost.setVisibility(available ? View.VISIBLE : View.GONE);
+        if (available) {
+            String name = "gitee.com".equals(URI.create(artifact.getUrl()).getHost()) ? "Gitee" : "GitHub";
+            binding.mirrorHost.setText(ResUtil.getString(R.string.update_preferred_mirror, name));
+        }
+    }
+
+    private void toggleMirrorHost() {
+        if (download != null || BackgroundPlayerUpdate.observeState().getValue() != null) return;
+        String alternate = alternateMirrorHost();
+        if (alternate == null) return;
+        artifact = UpdateManifest.newest(Collections.singletonList(artifact), alternate);
+        updateMirrorButton();
     }
 
     private BackgroundPlayerUpdate.State backgroundForArtifact() {
@@ -204,6 +236,7 @@ public abstract class BaseUpdater implements Download.Callback, DefaultLifecycle
             return;
         }
         binding.backgroundDownload.setVisibility(background == null ? View.VISIBLE : View.GONE);
+        updateMirrorButton();
         boolean ready = background != null && background.getApk() != null;
         confirmButton().setEnabled(background == null || ready);
         if (background == null) confirmButton().setText(R.string.update_confirm);

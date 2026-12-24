@@ -684,6 +684,7 @@
     <string name="cloud_check_cancelled">Stream check cancelled.</string>
     <string name="cloud_check_unsupported">This stream address is not supported by the check.</string>
     <string name="cloud_credentials_clear_password">Clear password</string>
+    <string name="update_preferred_mirror">Preferred download mirror: %1$s</string>
     <string name="update_background_download">Download in background</string>
     <string name="update_background_started">Downloading update in the background</string>
     <string name="update_background_ready">Update downloaded. Open Settings to install it.</string>

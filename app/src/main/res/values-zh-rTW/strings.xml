@@ -621,6 +621,7 @@
     <string name="cloud_check_cancelled">已取消串流檢查。</string>
     <string name="cloud_check_unsupported">此串流位址不支援檢查。</string>
     <string name="cloud_credentials_clear_password">清空密碼</string>
+    <string name="update_preferred_mirror">首選下載鏡像：%1$s</string>
     <string name="update_background_download">在背景下載</string>
     <string name="update_background_started">正在背景下載更新</string>
     <string name="update_background_ready">更新已下載，請在設定中安裝。</string>

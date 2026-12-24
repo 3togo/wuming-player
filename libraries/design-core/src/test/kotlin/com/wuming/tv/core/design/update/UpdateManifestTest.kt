@@ -189,7 +189,11 @@ class UpdateManifestTest {
         fun selectPrivate() = UpdateManifest.select(root.toString(), "3togo/wuming-player",
             "verification", "mobile", "arm64_v8a", pkg, 673)
         root.addProperty("code", 674)
-        assertEquals(listOf(first, second, gitee), selectPrivate()!!.urls)
+        val selected = selectPrivate()!!
+        assertEquals(listOf(first, second, gitee), selected.urls)
+        val prefersGitee = UpdateManifest.newest(listOf(selected), "gitee.com")!!
+        assertEquals(listOf(gitee, first, second), prefersGitee.urls)
+        assertEquals(listOf(first, second, gitee), UpdateManifest.newest(listOf(prefersGitee), "github.com")!!.urls)
         mirrors.add("https://github.com/3togo/TV-updates/releases/download/v674/other.apk")
         assertThrows(IllegalArgumentException::class.java) { selectPrivate() }
     }
