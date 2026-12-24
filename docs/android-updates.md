@@ -165,8 +165,10 @@ variants to `freetogo/TV-updates` on Gitee, updating `channels/debug.json` on th
 `scripts/upload-apks.sh` GitHub publisher remains available separately. For the
 normal dual-host workflow, use `scripts/upload-debug-apks.sh` as described below.
 
-Provide `GITEE_TOKEN` or `GITEE_TOKEN_FILE`; the default token file is
-`~/Desktop/gitee.txt`. Keep credentials outside the repository. Python `requests`
+The publisher reads `~/.config/gitee/TV-updates/token.txt` from the current
+user's home directory. `--token-file` or `GITEE_TOKEN_FILE` can override the file
+path, and `GITEE_TOKEN` can supply the token directly. Keep credentials outside
+the repository. Python `requests`
 is required in addition to the existing build dependencies. Use `--version 652`
 to require an exact new version, `--resume` to publish existing validated APKs,
 or `--dry-run` to validate local artifacts without network access.

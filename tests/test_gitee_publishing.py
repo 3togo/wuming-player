@@ -1,4 +1,5 @@
 import importlib.util
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -25,6 +26,23 @@ class GiteePublishingTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'WUMING_GITEE_REPOSITORY'):
                 publisher.main()
             client.assert_not_called()
+
+    def test_load_token_expands_each_developers_home_and_respects_overrides(self):
+        with tempfile.TemporaryDirectory() as directory:
+            for name in ('developer-a', 'developer-b'):
+                home = Path(directory) / name
+                default_path = home / '.config/gitee/TV-updates/token.txt'
+                default_path.parent.mkdir(parents=True)
+                default_path.write_text(name + '\n')
+                (home / 'override.txt').write_text('file-override')
+                (home / 'explicit.txt').write_text('explicit-file')
+                with patch.dict(os.environ, {'HOME': str(home)}, clear=True):
+                    self.assertEqual(name, publisher.load_token())
+                    os.environ['GITEE_TOKEN_FILE'] = '~/override.txt'
+                    self.assertEqual('file-override', publisher.load_token())
+                    self.assertEqual('explicit-file', publisher.load_token(Path('~/explicit.txt')))
+                    os.environ['GITEE_TOKEN'] = 'environment-token'
+                    self.assertEqual('environment-token', publisher.load_token())
 
     def test_api_error_reports_reason_without_exposing_token(self):
         client = publisher.Gitee('fixture-secret')
