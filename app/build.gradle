@@ -726,3 +726,27 @@ if (nativePythonEnabled) {
         }
     }
 }
+
+// Build a decode-only FFmpeg extension for the TV's stereo AC-3 path.
+['arm64_v8a', 'armeabi_v7a'].each { abi ->
+    def decoder = rootProject.layout.buildDirectory.dir("ac3/android/${abi}")
+    def sdkDirectory = androidComponents.sdkComponents.sdkDirectory
+    android.sourceSets.named(abi) {
+        assets.srcDir(decoder.get().dir('assets').asFile)
+        jniLibs.srcDir(decoder.get().dir('jniLibs').asFile)
+    }
+    def prepare = tasks.register("prepareNativeAc3${abi.capitalize()}", Exec) {
+        workingDir rootProject.projectDir
+        inputs.files(rootProject.fileTree('native/ac3') { exclude '**/__pycache__/**' })
+        outputs.dir(decoder)
+        commandLine 'python3', 'native/ac3/build.py', abi,
+                sdkDirectory.get().asFile.absolutePath, decoder.get().asFile.absolutePath
+    }
+    tasks.configureEach { task ->
+        def mergesDecoder = task.name.startsWith('merge') && (task.name.endsWith('Assets') || task.name.endsWith('NativeLibs') || task.name.endsWith('JniLibFolders'))
+        def readsDecoderForLint = task.name.startsWith('lint') || (task.name.startsWith('generate') && task.name.contains('Lint') && task.name.endsWith('Model'))
+        if (task.name.contains(abi.capitalize()) && (mergesDecoder || readsDecoderForLint)) {
+            task.dependsOn(prepare)
+        }
+    }
+}
