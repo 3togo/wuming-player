@@ -125,6 +125,7 @@ public abstract class BaseUpdater implements Download.Callback, DefaultLifecycle
         binding.desc.setText(selected.getDescription());
         confirmButton().setOnClickListener(this::confirm);
         cancelButton().setOnClickListener(this::cancel);
+        binding.backgroundDownload.setOnClickListener(view -> startDownload(true));
         BackgroundPlayerUpdate.observeState().observeForever(backgroundObserver);
         if (binding == null) return;
         if (confirmButton().isEnabled()) confirmButton().requestFocus();
@@ -170,16 +171,21 @@ public abstract class BaseUpdater implements Download.Callback, DefaultLifecycle
             }
             return;
         }
+        startDownload(false);
+    }
+
+    private void startDownload(boolean inBackground) {
+        if (download != null || BackgroundPlayerUpdate.observeState().getValue() != null) return;
         UpdateDownload request = new UpdateDownload(artifact, getFile(artifact));
-        if (binding.backgroundDownload.isChecked()) {
+        if (inBackground) {
             dismiss();
             BackgroundPlayerUpdate.start(artifact, request);
-        } else {
-            view.setEnabled(false);
-            binding.backgroundDownload.setEnabled(false);
-            download = request;
-            download.start(this);
+            return;
         }
+        confirmButton().setEnabled(false);
+        binding.backgroundDownload.setEnabled(false);
+        download = request;
+        download.start(this);
     }
 
     private BackgroundPlayerUpdate.State backgroundForArtifact() {

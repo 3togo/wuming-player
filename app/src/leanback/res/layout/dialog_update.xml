@@ -44,22 +44,17 @@
 
     </androidx.core.widget.NestedScrollView>
 
-    <com.google.android.material.checkbox.MaterialCheckBox
+    <com.google.android.material.textview.MaterialTextView
         android:id="@+id/backgroundDownload"
+        style="@style/DialogButton"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_weight="0"
         android:layout_marginBottom="@dimen/vs_16"
-        android:background="@drawable/button_dialog_main"
-        android:button="@null"
-        android:drawableStart="@drawable/selector_checkbox"
-        android:drawablePadding="@dimen/vs_10"
-        android:focusable="true"
-        android:padding="@dimen/vs_10"
         android:text="@string/update_background_download"
-        android:textColor="?attr/dialogOnSurface"
         android:textSize="@dimen/font_body" >
         <tag android:id="@id/tag_typography_role" android:value="body" />
-    </com.google.android.material.checkbox.MaterialCheckBox>
+    </com.google.android.material.textview.MaterialTextView>
 
     <androidx.appcompat.widget.LinearLayoutCompat
         android:layout_width="match_parent"
