@@ -1,39 +1,39 @@
 {
   "schema": 1,
   "channel": "verification",
-  "code": 2,
-  "name": "Private SDK companion 2",
-  "desc": "Encrypted companion update; Android installation confirmation is required.",
+  "code": 3,
+  "name": "Private SDK companion 3",
+  "desc": "Fixes automatic catalog and SDK update replies. Android installation confirmation is required.",
   "keyId": "7d910a93-88e8-4838-a208-28b9a4381c96",
   "artifacts": [
     {
       "mode": "engine",
       "abi": "armeabi_v7a",
       "packageName": "com.wuming.android.privateengines.verification",
-      "sha256": "c181f151a80ea6055de9c9620d59732393cedf44357f3cd387bee86d0c4aab57",
+      "sha256": "4eeb668012544e8ccb387096a898297f7ca1a99cd2d557ee75a181d7c82a4167",
       "certificateSha256": "43835468ebb93b20aa34c1fc12775583f1b6b6280ff87826b0ef6b1425a1795b",
-      "apkSize": 26466138,
+      "apkSize": 26466142,
       "entry": "companion.apk",
-      "archiveSha256": "7013ca241b9851673e5e41030b1134d8154dbfe1865ce176f284721892259a84",
-      "archiveSize": 18290667,
-      "url": "https://github.com/3togo/wuming-player/releases/download/private-components-verification-2/sdk-companion-arm32-verification-2.zip",
+      "archiveSha256": "5adbd63cf16d5fd67631f55369fd90247944df1fbf259bd1f553011e3590decc",
+      "archiveSize": 18290692,
+      "url": "https://github.com/3togo/wuming-player/releases/download/private-components-verification-3/sdk-companion-arm32-verification-3.zip",
       "mirrors": [
-        "https://github.com/3togo/TV-updates/releases/download/private-components-verification-2/sdk-companion-arm32-verification-2.zip"
+        "https://github.com/3togo/TV-updates/releases/download/private-components-verification-3/sdk-companion-arm32-verification-3.zip"
       ]
     },
     {
       "mode": "engine",
       "abi": "arm64_v8a",
       "packageName": "com.wuming.android.privateengines.verification",
-      "sha256": "83dbf5ac3856751bbd210c8561963e3a863e00598bad89194eff7dc15e004eea",
+      "sha256": "759669dad5532bcac32f513a8b05241d514021d0a3d35d33fe9083691ee691b0",
       "certificateSha256": "43835468ebb93b20aa34c1fc12775583f1b6b6280ff87826b0ef6b1425a1795b",
-      "apkSize": 28786429,
+      "apkSize": 28530306,
       "entry": "companion.apk",
-      "archiveSha256": "0058060807aa89140faf5a24e387e09656f4d8f1c2b3581a526ad80bef1e8c13",
-      "archiveSize": 17909451,
-      "url": "https://github.com/3togo/wuming-player/releases/download/private-components-verification-2/sdk-companion-arm64-verification-2.zip",
+      "archiveSha256": "964868d5aae971a3e3ad444782d9f5fc1369afe54cda740d7fbe3b363edd1f84",
+      "archiveSize": 17907390,
+      "url": "https://github.com/3togo/wuming-player/releases/download/private-components-verification-3/sdk-companion-arm64-verification-3.zip",
       "mirrors": [
-        "https://github.com/3togo/TV-updates/releases/download/private-components-verification-2/sdk-companion-arm64-verification-2.zip"
+        "https://github.com/3togo/TV-updates/releases/download/private-components-verification-3/sdk-companion-arm64-verification-3.zip"
       ]
     }
   ]
