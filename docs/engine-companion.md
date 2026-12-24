@@ -29,9 +29,9 @@ between application IDs.
 
 Build the player from this public checkout. To update an existing private player
 in place, add `-PwumingLegacyPrivateIdentity=true` to the same Gradle build. That
-changes only application identity and helper suffix; it does not consume private
-extensions or bundle native SDKs. Keep the installed certificate, increase the
-version code and install in place. Do not uninstall or clear data. A normal public
+preserves the private application identity, helper suffix, and bird icon and
+banner. The build uses SDK-free public source. Keep the installed certificate,
+increase the version code and install in place. Do not uninstall or clear data. A normal public
 APK installs separately from an existing private package and cannot update it.
 
 For older private players, manually install the first compatible public-code APK;

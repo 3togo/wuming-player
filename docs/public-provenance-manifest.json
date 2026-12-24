@@ -2917,7 +2917,7 @@
     },
     {
       "path": "gradle/edition.gradle",
-      "sha256": "5a037ebe6982e9dffcd0acb1a0dd0672a9e2def939c9538f371739df4e6c4652"
+      "sha256": "3188e12c9eb756f0fb1b6d2342dcf7cb75f68fa1592ea3b2373ec3f79060f689"
     },
     {
       "path": "gradle/edition-defaults.json",
