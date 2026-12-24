@@ -174,6 +174,26 @@ class UpdateManifestTest {
         assertEquals(1, select()!!.urls.size)
     }
 
+    @Test fun privatePlayerCanUseBothGitHubRepositoriesAndGitee() {
+        val root = JsonParser.parseString(manifest()).asJsonObject
+        val asset = root["artifacts"].asJsonArray[0].asJsonObject
+        val pkg = "com.wuming.android.tv.privateedition.verification"
+        root.addProperty("channel", "verification")
+        asset.addProperty("packageName", pkg)
+        val first = "https://github.com/3togo/wuming-player/releases/download/v674/mobile.apk"
+        val second = "https://github.com/3togo/TV-updates/releases/download/v674/mobile.apk"
+        val gitee = "https://gitee.com/freetogo/TV-updates/releases/download/v674/mobile.apk"
+        asset.addProperty("url", first)
+        val mirrors = com.google.gson.JsonArray().apply { add(second); add(gitee) }
+        asset.add("mirrors", mirrors)
+        fun selectPrivate() = UpdateManifest.select(root.toString(), "3togo/wuming-player",
+            "verification", "mobile", "arm64_v8a", pkg, 673)
+        root.addProperty("code", 674)
+        assertEquals(listOf(first, second, gitee), selectPrivate()!!.urls)
+        mirrors.add("https://github.com/3togo/TV-updates/releases/download/v674/other.apk")
+        assertThrows(IllegalArgumentException::class.java) { selectPrivate() }
+    }
+
     @Test fun onePublicFeedSelectsTheInstalledIdentityWithoutCrossInstalling() {
         val root = JsonParser.parseString(manifest()).asJsonObject
         val publicPackage = "com.wuming.android.tv.publicedition.verification"

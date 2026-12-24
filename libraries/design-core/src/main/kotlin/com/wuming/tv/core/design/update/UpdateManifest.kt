@@ -90,7 +90,7 @@ object UpdateManifest {
     internal fun validatedUrls(asset: JsonObject, repository: String, channel: String, extension: String): List<String> {
         val url = asset["url"]?.asString ?: throw IllegalArgumentException("Missing artifact URL")
         val urls = (listOf(url) + (asset["mirrors"]?.asJsonArray?.map { it.asString } ?: emptyList())).distinct()
-        require(urls.size <= 2) { "Too many update mirrors" }
+        require(urls.size <= if (extension == ".apk") 3 else 2) { "Too many update mirrors" }
         urls.forEach { validateUrl(it, repository, channel, extension) }
         return urls
     }
