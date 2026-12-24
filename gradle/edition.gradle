@@ -23,4 +23,6 @@ if (providers.gradleProperty('wumingLegacyPrivateIdentity').orElse('false').get(
     if (editionText != null) throw new GradleException('Legacy identity builds must use the public checkout without private extensions.')
     wumingEdition.applicationId = 'com.wuming.android.tv.privateedition'
     wumingEdition.helperSuffix = 'privateedition'
+    wumingEdition.androidIcon = 'ic_launcher_private'
+    wumingEdition.androidBanner = 'ic_banner_private'
 }
