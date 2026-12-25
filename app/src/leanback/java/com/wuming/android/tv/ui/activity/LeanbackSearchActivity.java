@@ -197,6 +197,10 @@ public class LeanbackSearchActivity extends BaseActivity implements WordAdapter.
         int keyCode = event.getKeyCode();
         View current = getCurrentFocus();
         if (current == mBinding.keyword) return handleKeywordKey(keyCode);
+        if (current == mBinding.strictSearch && keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
+            boolean hasRecord = mBinding.recordLayout.getVisibility() == View.VISIBLE;
+            return focusFirst(hasRecord ? mBinding.recordRecycler : mBinding.wordRecycler);
+        }
         View inKeyboard = mBinding.keyboard.findContainingItemView(current);
         View inWord = mBinding.wordRecycler.findContainingItemView(current);
         View inRecord = mBinding.recordRecycler.findContainingItemView(current);
@@ -257,8 +261,7 @@ public class LeanbackSearchActivity extends BaseActivity implements WordAdapter.
     private boolean handleKeywordKey(int keyCode) {
         if (keyCode != KeyEvent.KEYCODE_DPAD_RIGHT) return false;
         if (mBinding.keyword.getSelectionEnd() < mBinding.keyword.getText().length()) return false;
-        boolean hasRecord = mBinding.recordLayout.getVisibility() == View.VISIBLE;
-        return focusFirst(hasRecord ? mBinding.recordRecycler : mBinding.wordRecycler);
+        return mBinding.strictSearch.requestFocus();
     }
 
     private boolean handleKeyboardKey(int keyCode, View item) {
@@ -282,14 +285,16 @@ public class LeanbackSearchActivity extends BaseActivity implements WordAdapter.
                     return true;
                 }
             }
-            return true;
+            return mBinding.strictSearch.requestFocus();
         }
         return false;
     }
 
     private boolean handleRecordKey(int keyCode, View item) {
         if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) return isLastInRow(mBinding.recordRecycler, item);
-        if (keyCode == KeyEvent.KEYCODE_DPAD_UP) return isFirstRow(mBinding.recordRecycler, item);
+        if (keyCode == KeyEvent.KEYCODE_DPAD_UP && isFirstRow(mBinding.recordRecycler, item)) {
+            return mBinding.strictSearch.requestFocus();
+        }
         if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN && isLastRow(mBinding.recordRecycler, item)) return focusFirst(mBinding.wordRecycler);
         return false;
     }

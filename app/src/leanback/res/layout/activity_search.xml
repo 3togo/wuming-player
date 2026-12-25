@@ -64,6 +64,7 @@
                 android:focusable="true"
                 android:focusableInTouchMode="true"
                 android:nextFocusDown="@id/keyboard"
+                android:nextFocusLeft="@id/keyword"
                 android:paddingHorizontal="@dimen/vs_12"
                 android:paddingVertical="@dimen/vs_8"
                 android:text="@string/search_strict_off"
