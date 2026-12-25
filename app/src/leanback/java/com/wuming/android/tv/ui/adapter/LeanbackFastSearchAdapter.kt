@@ -14,6 +14,7 @@ import com.wuming.android.tv.LeanbackProduct
 import com.wuming.android.tv.R
 import com.wuming.android.tv.bean.Style
 import com.wuming.android.tv.bean.Vod
+import com.wuming.android.tv.ui.base.bindSearchTitleAvailability
 import com.wuming.android.tv.utils.ImgUtil
 import com.wuming.android.tv.utils.SearchResultMerger
 import java.util.ArrayList
@@ -147,6 +148,7 @@ open class LeanbackFastSearchAdapter : RecyclerView.Adapter<LeanbackFastSearchAd
 
         open fun bind(item: Vod) {
             currentItem = item
+            itemView.bindSearchTitleAvailability(item)
 
             tvName.text = item.getSearchDisplayName()
 

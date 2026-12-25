@@ -13,6 +13,7 @@ import com.wuming.android.tv.databinding.AdapterVodRectBinding
 import com.wuming.android.tv.ui.base.BaseVodHolder
 import com.wuming.android.tv.ui.base.ViewType
 import com.wuming.android.tv.ui.base.VodClickListener
+import com.wuming.android.tv.ui.base.bindSearchTitleAvailability
 import com.wuming.android.tv.ui.custom.GridFocusRestorer
 import com.wuming.android.tv.ui.holder.LeanbackVodRectHolder
 import com.wuming.android.tv.ui.holder.VodListHolder
@@ -23,7 +24,7 @@ open class VodPresenter
     constructor(
         private val listener: OnClickListener,
         private val style: Style = Style.rect(),
-        search: Boolean = false,
+        private val search: Boolean = false,
     ) : Presenter() {
         private val size = if (search) LeanbackProduct.getSearchSpec(style) else LeanbackProduct.getSpec(style)
         private var keyword: String? = null
@@ -65,6 +66,7 @@ open class VodPresenter
             val vod = item as Vod
             viewHolder.view.setTag(R.id.tag_vod_focus_key, GridFocusRestorer.vodKey(vod))
             (viewHolder as BaseVodHolder).initView(vod)
+            if (search) viewHolder.view.bindSearchTitleAvailability(vod)
         }
 
         override fun onUnbindViewHolder(viewHolder: Presenter.ViewHolder) {

@@ -38,4 +38,5 @@ internal object ProviderProtocol {
 
     const val RESULT_OK = 0
     const val RESULT_ERROR = 1
+    const val ERROR_MESSAGE_PREFIX = "Provider error: "
 }

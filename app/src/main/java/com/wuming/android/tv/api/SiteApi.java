@@ -13,6 +13,7 @@ import com.wuming.android.tv.App;
 import com.wuming.android.tv.R;
 import com.wuming.android.tv.api.config.VodConfig;
 import com.wuming.android.tv.api.loader.BaseLoader;
+import com.wuming.android.tv.api.provider.ProviderException;
 import com.wuming.android.tv.bean.Class;
 import com.wuming.android.tv.bean.Result;
 import com.wuming.android.tv.bean.Site;
@@ -116,6 +117,7 @@ public class SiteApi {
 
     public static void clearDetailCache() {
         detailCache.clear();
+        DetailPlaybackAvailability.clearKnownEmpty();
     }
 
     public static String call(@NonNull Site site, @NonNull ArrayMap<String, String> params) throws IOException {
@@ -244,7 +246,13 @@ public class SiteApi {
             result = Result.vod(vod);
         } else if (isSpider(site)) {
             if (Prefers.getBoolean("crash")) return Result.empty();
-            String detailContent = site.recent().spider().detailContent(Arrays.asList(id));
+            String detailContent;
+            try {
+                detailContent = site.recent().spider().detailContent(Arrays.asList(id));
+            } catch (Exception failure) {
+                if (ProviderException.isEmptyEpisodeList(failure)) DetailPlaybackAvailability.rememberEmpty(key, id);
+                throw failure;
+            }
             result = Result.fromJson(detailContent);
             if (result.getVod() != null) Source.get().parse(result.getVod().setFlags());
             int routed = routeOpenDriveEpisodes(result.getVod());
@@ -259,10 +267,15 @@ public class SiteApi {
             result = Result.fromType(site.getType(), detailContent);
             if (result.getVod() != null) Source.get().parse(result.getVod().setFlags());
         }
-        if (DetailPlaybackAvailability.canCache(result.getVod())) {
+        Vod detail = result.getVod();
+        if (DetailPlaybackAvailability.canCache(detail)) {
+            DetailPlaybackAvailability.clearEmpty(key, id);
             DetailCacheEntry entry = new DetailCacheEntry(result);
             if (DetailCacheBudget.accepts(entry.snapshotBytes())) detailCache.put(cacheKey, entry);
         } else {
+            if (!result.hasMsg() && detail != null && id.equals(detail.getId()) && !detail.getName().isBlank()) {
+                DetailPlaybackAvailability.rememberEmpty(key, id);
+            }
             SpiderDebug.log("detail", "no-playable-episodes,key=%s,id=%s,cache=skipped", key, id);
         }
         return result;

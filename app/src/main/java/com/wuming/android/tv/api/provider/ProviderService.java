@@ -240,7 +240,7 @@ public final class ProviderService extends Service {
 
     private static String safeMessage(Throwable error) {
         String message = error.getMessage();
-        return "Provider error: " + (message == null || message.isEmpty() ? error.getClass().getSimpleName() : message);
+        return ProviderProtocol.ERROR_MESSAGE_PREFIX + (message == null || message.isEmpty() ? error.getClass().getSimpleName() : message);
     }
 
     private static void closeQuietly(java.io.Closeable closeable) {

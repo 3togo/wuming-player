@@ -221,7 +221,12 @@ public class LeanbackCollectFragment extends BaseFragment implements CustomScrol
     }
 
     @Override
-    public void onPause() {
-        super.onPause();
+    public void onResume() {
+        super.onResume();
+        if (mAdapter == null) return;
+        for (int i = 0; i < mAdapter.size(); i++) {
+            ArrayObjectAdapter row = (ArrayObjectAdapter) ((ListRow) mAdapter.get(i)).getAdapter();
+            row.notifyArrayItemRangeChanged(0, row.size());
+        }
     }
 }

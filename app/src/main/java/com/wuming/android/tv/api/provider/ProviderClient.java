@@ -179,7 +179,8 @@ public final class ProviderClient {
         } catch (ExecutionException e) {
             Throwable cause = e.getCause();
             if (cause instanceof ProviderException providerException) {
-                health.failure(healthKey, System.currentTimeMillis());
+                recordResponseFailure(health, healthKey, request.getInt(ProviderProtocol.OP, -1),
+                        providerException, System.currentTimeMillis());
                 throw providerException;
             }
             throw failed(healthKey, "Provider process failed", cause);
@@ -362,6 +363,14 @@ public final class ProviderClient {
     private void ensureHealthy(String key) throws ProviderException {
         long wait = health.retryAfter(key, System.currentTimeMillis());
         if (wait > 0) throw new ProviderException("Provider temporarily disabled; retry in " + Math.max(1, TimeUnit.MILLISECONDS.toSeconds(wait)) + "s");
+    }
+
+    static void recordResponseFailure(ProviderHealthPolicy health, String key, int operation,
+                                      ProviderException error, long now) {
+        // The provider replied that this title has no episodes. Keep the detail error visible
+        // without counting it against the availability of other titles from this provider.
+        if (operation == ProviderProtocol.DETAIL && ProviderException.isEmptyEpisodeList(error)) return;
+        health.failure(key, now);
     }
 
     private ProviderException failed(String key, String message, Throwable cause) {

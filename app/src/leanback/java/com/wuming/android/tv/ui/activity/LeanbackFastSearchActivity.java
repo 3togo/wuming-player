@@ -114,6 +114,8 @@ public class LeanbackFastSearchActivity extends BaseActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (searchAdapter != null) searchAdapter.notifyItemRangeChanged(0, searchAdapter.getItemCount());
+        if (searchAdapterFilter != null) searchAdapterFilter.notifyItemRangeChanged(0, searchAdapterFilter.getItemCount());
         orderHandler.postDelayed(idleSort, 2000);
     }
 
