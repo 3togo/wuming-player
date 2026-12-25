@@ -47,6 +47,7 @@ import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import okhttp3.MediaType;
@@ -120,9 +121,17 @@ public class InstalledUpdateControlsTest {
 
     private void pressCenter(InspectableUpdater updater, int buttonId) throws Exception {
         instrument.waitForIdleSync();
+        // Window Manager can deliver focus after the main looper first goes idle.
+        AtomicBoolean focused = new AtomicBoolean();
+        long deadline = SystemClock.elapsedRealtime() + 5000;
+        do {
+            instrument.runOnMainSync(() -> focused.set(updater.dialog().getWindow().getDecorView().hasWindowFocus()));
+            if (focused.get()) break;
+            Thread.sleep(100);
+        } while (SystemClock.elapsedRealtime() < deadline);
+        assertTrue("Dialog must own the focused window", focused.get());
         instrument.runOnMainSync(() -> {
             View button = updater.dialog().findViewById(buttonId);
-            assertTrue("Dialog must own the focused window", button.hasWindowFocus());
             assertTrue("Button can take D-pad focus", button.requestFocus());
             assertTrue("Button received focus", button.isFocused());
         });

@@ -76,11 +76,15 @@ PY
 
 "${adb[@]}" install "${artifacts[1]}"
 "${adb[@]}" install "${artifacts[2]}"
+"${adb[@]}" shell input keyevent KEYCODE_WAKEUP
 "${adb[@]}" shell wm dismiss-keyguard
 "${adb[@]}" shell -T "run-as $package sh -c 'test ! -e cache/update-controls-fixture.apk && cat > cache/update-controls-fixture.apk'" < "$work/fixture.apk"
 checksum=$(sha256sum "$work/fixture.apk" | cut -d' ' -f1)
 log="$UPDATER_CI_LOGS/instrumentation.txt"
-timeout 180 "${adb[@]}" shell -T am instrument -w -r \
+if ! timeout 180 "${adb[@]}" shell -T am instrument -w -r \
     -e class com.wuming.android.tv.update.InstalledUpdateControlsTest -e fixture_sha "$checksum" \
-    "$package.test/com.wuming.android.tv.ui.ForegroundSmokeRunner" | tee "$log"
-grep -Fxq 'OK (3 tests)' "$log"
+    "$package.test/com.wuming.android.tv.ui.ForegroundSmokeRunner" | tee "$log" ||
+    ! grep -Fxq 'OK (3 tests)' "$log"; then
+    timeout 15 "${adb[@]}" shell dumpsys window displays > "$UPDATER_CI_LOGS/emulator-windows.txt" || true
+    exit 1
+fi
