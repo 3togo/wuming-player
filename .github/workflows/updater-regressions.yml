@@ -15,10 +15,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:
-      WUMING_CONFIG_FILE: ${{ runner.temp }}/updater-ci/signing/config.json
-      UPDATER_CI_LOGS: ${{ runner.temp }}/updater-ci/logs
       UPDATER_BUILD_TOOLS: 37.0.0
     steps:
+      - name: Configure disposable test paths
+        run: |
+          printf 'WUMING_CONFIG_FILE=%s\nUPDATER_CI_LOGS=%s\n' \
+            "$RUNNER_TEMP/updater-ci/signing/config.json" "$RUNNER_TEMP/updater-ci/logs" >> "$GITHUB_ENV"
       - name: Check out the source
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -63,5 +65,5 @@ jobs:
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: updater-instrumentation-logs
-          path: ${{ env.UPDATER_CI_LOGS }}
+          path: ${{ runner.temp }}/updater-ci/logs
           if-no-files-found: ignore
