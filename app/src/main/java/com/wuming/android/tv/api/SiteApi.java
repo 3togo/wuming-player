@@ -24,6 +24,8 @@ import com.wuming.tv.core.catalog.CatalogTypeSelectionPolicy;
 import com.wuming.tv.core.media.OpenDriveIdentityCodec;
 import com.wuming.tv.core.media.OpenDriveShadowProbe;
 import com.wuming.android.tv.media.AndroidMediaPipelineFactory;
+import com.wuming.tv.core.libvio.LibvioQuarkShare;
+import com.wuming.tv.core.libvio.LibvioSiteSpec;
 import com.wuming.tv.core.media.OpenDriveUri;
 import com.wuming.android.tv.player.Source;
 import com.wuming.android.tv.utils.ResUtil;
@@ -276,7 +278,14 @@ public class SiteApi {
         SpiderDebug.log("player", "key=%s,flag=%s,idLength=%s", key, flag, id.length());
         String sourceKey = key;
         String sourceId = id;
-        if (linkRoute == AppSettings.LINK_ROUTE_BUILTIN
+        String libvioShare = LibvioSiteSpec.matches(VodConfig.get().getSite(key).getApi())
+                ? LibvioQuarkShare.playbackUrl(flag, id) : null;
+        if (libvioShare != null) {
+            id = OpenDriveSpider.shareVodId(libvioShare);
+            key = VodConfig.OPEN_DRIVE_KEY;
+            SpiderDebug.log("player-route", "sourceKey=%s,targetKey=%s,stage=libvio-quark-share",
+                    sourceKey, key);
+        } else if (linkRoute == AppSettings.LINK_ROUTE_BUILTIN
                 && !OpenDriveUri.hasScheme(id) && !OpenDriveSpider.isRoutedId(id)) {
             Site openDriveSite = VodConfig.get().getSite(VodConfig.OPEN_DRIVE_KEY);
             Spider openDriveSpider = openDriveSite.spider();

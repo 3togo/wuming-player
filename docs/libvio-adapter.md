@@ -18,8 +18,10 @@ Search uses the site's JSON suggestion API: the HTML search route may return
 unfiltered cards even for a nonexistent title. Direct media URLs are read from the
 page's player JSON, including percent/Base64 encodings and current direct URLs
 labelled `encrypt: 3`. It does not execute page scripts or sniff embedded browsers.
-It excludes cloud-drive/download lines. A title containing only cloud links reports
-that direct playback is unavailable.
+When a title has no direct episodes, a Quark share can appear as a 夸克 line.
+Selecting it plays the first video through the existing Quark account and playback
+route. Browsing the title and prewarming do not resolve the share or save a copy.
+Other cloud-drive and download lines are excluded.
 
 The site session supports its published automatic SHA-256 proof-of-work page,
 with strict difficulty, iteration and elapsed-time limits and one retry. Interactive
@@ -43,7 +45,7 @@ Run offline fixtures and platform routing checks:
 
 The core tests exercise parser variants, empty/error searches, poster sources,
 category order and pagination, legacy saved links, URL encodings and signed queries,
-JSON strings with braces, cloud-only titles, Android JSON compatibility, bounded
+JSON strings with braces, Quark-only titles, unsupported cloud shares, Android JSON compatibility, bounded
 challenge handling, real loopback HTTP redirects, cookies, body limits and socket
 cancellation. Desktop tests cover all three API aliases without a provider artifact
 and confirm unrelated providers keep their configured runtime. Android port tests exercise

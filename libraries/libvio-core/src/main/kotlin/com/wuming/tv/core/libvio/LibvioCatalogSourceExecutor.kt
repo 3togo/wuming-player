@@ -51,7 +51,7 @@ class LibvioCatalogSourceExecutor(private val spec: LibvioSiteSpec, private val 
         require(title.isNotBlank()) { "Libvio detail page contains no title" }
         val image = document.selectFirst("#js-poster-img, .vod-poster img, .stui-content__thumb img")
         val content = document.selectFirst(".detail-content")?.text().orEmpty()
-        val lines = document.select(".playlist-panel:not(.netdisk-panel)").mapIndexedNotNull { index, panel ->
+        val lines = document.select(".playlist-panel:not(.netdisk-panel, .netdisk-card)").mapIndexedNotNull { index, panel ->
             val episodes = panel.select("a[href]").mapNotNull { a ->
                 episode(a, location)
             }.distinctBy { it.id }
@@ -66,12 +66,13 @@ class LibvioCatalogSourceExecutor(private val spec: LibvioSiteSpec, private val 
                 if (episodes.isEmpty()) null else CatalogLine("libvio-direct-$index", "Direct ${index + 1}", episodes)
             }
         }
-        require(lines.isNotEmpty()) { "Libvio has no direct-play episodes for this title; cloud-drive lines are not supported by this adapter" }
+        val playableLines = lines.ifEmpty { LibvioQuarkShare.lines(document, title) }
+        require(playableLines.isNotEmpty()) { "Libvio has no direct-play episodes or supported Quark shares for this title" }
         val metadata = document.select(".vod-meta .meta-item").map(Element::text)
         val actor = metadata.firstOrNull { it.startsWith("主演：") }?.substringAfter('：').orEmpty()
         val director = metadata.firstOrNull { it.startsWith("导演：") }?.substringAfter('：').orEmpty()
         return CatalogDetail(CatalogItem(source.key, location, title, picture(image, location), "", metadata.firstOrNull { it.matches(Regex("\\d{4}")) }.orEmpty()),
-            content = content, actor = actor, director = director, lines = lines)
+            content = content, actor = actor, director = director, lines = playableLines)
     }
     // The reviewed path reads a validated first-party player page, without cloud-save APIs.
     override fun playbackPreparationSafety(flag: String, id: String) = PlaybackPreparationPolicy.classify(

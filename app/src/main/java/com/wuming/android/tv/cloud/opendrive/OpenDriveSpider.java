@@ -242,8 +242,7 @@ public final class OpenDriveSpider extends Spider {
 
     private String shareDetail(String id) throws Exception {
         ResourceId share = decode(id, SHARE_PREFIX);
-        List<OpenDriveItem> files = engine.listShare(share.providerId(), share.itemId());
-        if (files.isEmpty()) throw new IllegalStateException("No playable video was found in this share");
+        List<OpenDriveItem> files = shareFiles(share);
         List<String> episodes = new ArrayList<>();
         for (OpenDriveItem file : files) {
             String name = file.name().replace('$', ' ').replace('#', ' ');
@@ -255,6 +254,12 @@ public final class OpenDriveSpider extends Spider {
                 "vod_play_from", engine.provider(share.providerId()).displayName(),
                 "vod_play_url", String.join("#", episodes));
         return list(List.of(vod));
+    }
+
+    private List<OpenDriveItem> shareFiles(ResourceId share) throws Exception {
+        List<OpenDriveItem> files = engine.listShare(share.providerId(), share.itemId());
+        if (files.isEmpty()) throw new IllegalStateException("No playable video was found in this share");
+        return files;
     }
 
     @Override
@@ -280,6 +285,9 @@ public final class OpenDriveSpider extends Spider {
                     deferred.providerId(), deferred.itemId());
             preparedProvider = materialized.provider();
             file = new ResourceId(deferred.providerId(), materialized.itemId());
+        } else if (id != null && id.startsWith(SHARE_PREFIX)) {
+            ResourceId share = decode(id, SHARE_PREFIX);
+            file = new ResourceId(share.providerId(), shareFiles(share).get(0).id());
         } else {
             file = decode(id, FILE_PREFIX);
         }

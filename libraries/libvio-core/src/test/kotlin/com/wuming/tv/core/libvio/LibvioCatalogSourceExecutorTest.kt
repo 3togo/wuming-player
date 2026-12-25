@@ -2,6 +2,8 @@ package com.wuming.tv.core.libvio
 
 import com.wuming.tv.core.catalog.CatalogSource
 import com.wuming.tv.core.catalog.CatVodCatalogCodec
+import com.wuming.tv.core.catalog.PlaybackPreparationSafety
+import java.util.Base64
 import org.junit.Assert.*
 import org.junit.Test
 import java.security.MessageDigest
@@ -45,6 +47,34 @@ class LibvioCatalogSourceExecutorTest {
         val decoded = CatVodCatalogCodec(CatalogSource("libvio", "Libvio")).detail(LibvioCatVodProtocol.detail(value), "123")
         assertEquals(value.lines.single().episodes, decoded.lines.single().episodes)
     }
+    @Test fun quarkOnlyTitleExposesTheShareWithoutStartingPlayback() {
+        val share = "https://pan.quark.cn/s/Test123"
+        val encoded = Base64.getEncoder().encodeToString("$share|Ab12||1".toByteArray())
+        val markup = """
+            <div class="playlist-panel detail-playlist-card"><div class="detail-source-panes"></div></div>
+            <div class="playlist-panel netdisk-card"><div class="netdisk-row--quark">
+                <a class="js-netdisk-link" href="javascript:void(0)" data-u="$encoded">Open</a>
+                <a class="js-netdisk-link" href="https://pan.quark.cn.example/s/Test123">Invalid</a>
+            </div></div>
+        """.trimIndent()
+        val fixture = Fixture("<h1 class='title'>Example</h1>$markup")
+        val source = executor(fixture)
+        val decoded = CatVodCatalogCodec(source.source).detail(
+            LibvioCatVodProtocol.detail(source.detail("/detail/123.html")), "123")
+        val line = decoded.lines.single()
+        val episode = line.episodes.single()
+        assertEquals("Example", episode.name)
+        assertEquals("$share?pwd=Ab12", episode.id)
+        assertEquals(episode.id, LibvioQuarkShare.playbackUrl(line.flag, episode.id))
+        assertNull(LibvioQuarkShare.playbackUrl("Direct", episode.id))
+        assertEquals(PlaybackPreparationSafety.CLOUD, source.playbackPreparationSafety(line.flag, episode.id))
+        assertNull(source.prewarm(line.flag, episode.id))
+        assertEquals(base + "detail/123.html", fixture.requested)
+
+        fixture.body = detail + markup
+        assertEquals("Direct", source.detail("/detail/123.html").lines.single().name)
+    }
+
     @Test fun homeDeduplicatesCardsAndPreservesLazyPostersAndTypes() {
         val port = Fixture("""<ul class="stui-header__menu"><a href="/type/1.html">Movies</a></ul>
             <a href="/detail/123.html" title="Example"><img data-original="/poster.jpg"><span class="pic-text">HD</span></a>

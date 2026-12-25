@@ -145,6 +145,28 @@ public class OpenDriveSpiderTest {
     }
 
     @Test
+    public void sharePlaybackResolvesTheFirstListedVideoThroughOpenDrive() throws Exception {
+        String share = "https://pan.quark.cn/s/Abc123?pwd=aB12";
+        FakeProvider provider = new FakeProvider() {
+            @Override public String id() { return "quark"; }
+            @Override public boolean supportsShare(String url) { return share.equals(url); }
+            @Override public List<OpenDriveItem> listShare(String url) {
+                assertEquals(share, url);
+                return List.of(new OpenDriveItem("file-1", "Movie.mp4", false, 42L),
+                        new OpenDriveItem("file-2", "Extras.mp4", false, 7L));
+            }
+        };
+        provider.authenticated = true;
+        var spider = new OpenDriveSpider(new OpenDriveEngine(List.of(provider)));
+
+        JsonObject playback = object(spider.playerContent("Quark", OpenDriveSpider.shareVodId(share), List.of()));
+
+        assertEquals(1, provider.authenticationChecks);
+        assertEquals("https://media.example/video.mp4", playback.get("url").getAsString());
+        assertEquals("Bearer opaque", playback.getAsJsonObject("header").get("Authorization").getAsString());
+    }
+
+    @Test
     public void restrictedShareReturnsSafeMessageInsteadOfEmptyDetail() throws Exception {
         OpenDriveProvider provider = new FakeShareProvider();
         OpenDriveSpider spider = new OpenDriveSpider(new OpenDriveEngine(List.of(provider)));

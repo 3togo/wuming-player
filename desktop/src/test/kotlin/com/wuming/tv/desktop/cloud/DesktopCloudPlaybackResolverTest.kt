@@ -10,6 +10,9 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import com.wuming.tv.core.catalog.*
+import com.wuming.tv.core.libvio.LibvioCatalogSourceExecutor
+import com.wuming.tv.core.libvio.LibvioSiteSpec
+import com.wuming.tv.core.libvio.LibvioTransport
 import com.wuming.tv.core.cloud.*
 
 class DesktopCloudPlaybackResolverTest {
@@ -33,6 +36,33 @@ class DesktopCloudPlaybackResolverTest {
             transport.requests,
         )
         assertTrue(transport.bodies[0].contains("\"fid_list\":[\"shared-file\"]"))
+    }
+
+    @Test
+    fun `libvio quark share reaches desktop playback only after selection`() {
+        val catalog = LibvioCatalogSourceExecutor(LibvioSiteSpec("libvio", "Libvio"), object : LibvioTransport {
+            override fun get(url: String, headers: Map<String, String>) = """
+                <h1 class="title">Example</h1>
+                <div class="netdisk-row--quark">
+                  <a class="js-netdisk-link" href="https://pan.quark.cn/s/Test123">Open</a>
+                </div>
+            """.trimIndent()
+            override fun setCookie(url: String, cookie: String) = Unit
+        })
+        val transport = RecordingTransport()
+        val executor = cloudAwareExecutor(catalog,
+            DesktopCloudPlaybackResolver(MemoryCredentials("__pus=account-cookie"), transport, copies()) {})
+        val line = executor.detail("/detail/123.html").lines.single()
+        val episode = line.episodes.single()
+        assertEquals(PlaybackPreparationSafety.CLOUD, executor.playbackPreparationSafety(line.flag, episode.id))
+        assertTrue(transport.requests.isEmpty())
+
+        val playback = executor.play(line.flag, episode.id)
+
+        assertTrue(playback.supported)
+        assertEquals("https://download.quark.test/video.mp4", playback.url)
+        assertEquals(listOf("POST share/sharepage/token", "GET share/sharepage/detail", "GET file/sort",
+            "POST share/sharepage/save", "GET task", "POST file/download"), transport.requests)
     }
 
     @Test
@@ -133,6 +163,9 @@ class DesktopCloudPlaybackResolverTest {
             val path = url.substringAfter("/clouddrive/")
             requests += "GET $path"
             return when (path) {
+                "share/sharepage/detail" -> response("""
+                    {"data":{"list":[{"file_name":"Movie.mp4","fid":"shared-file","share_fid_token":"file-token"}]}}
+                """.trimIndent())
                 "file/sort" -> response("""{"data":{"list":[{"dir":true,"file_name":"TVBoxCache","fid":"cache-folder"}]}}""")
                 "task" -> response("""{"data":{"status":2,"save_as":{"save_as_top_fids":["saved-file"]}}}""")
                 else -> error("Unexpected GET $path")
@@ -144,6 +177,7 @@ class DesktopCloudPlaybackResolverTest {
             requests += "POST $path"
             bodies += json
             return when (path) {
+                "share/sharepage/token" -> response("""{"data":{"stoken":"share-token"}}""")
                 "share/sharepage/save" -> response("""{"data":{"task_id":"save-task"}}""")
                 "file/download" -> response("""{"data":[{"fid":"saved-file","download_url":"https://download.quark.test/video.mp4"}]}""")
                 else -> error("Unexpected POST $path")

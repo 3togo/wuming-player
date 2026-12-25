@@ -2925,7 +2925,7 @@
     },
     {
       "path": "libraries/libvio-core/build.gradle",
-      "sha256": "a5daa695f249682033c0d9453c2942e6b78b44498cbac21cbd836781dd8644d7"
+      "sha256": "022c5445b34cabeef13990d43a7ce44e0456013b84660b2a637892bf7acad79e"
     },
     {
       "path": "app/src/main/res/drawable/ic_setting_update.xml",

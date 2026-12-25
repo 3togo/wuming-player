@@ -9,6 +9,7 @@ java { withSourcesJar() }
 kotlin { jvmToolchain(17) }
 dependencies {
     api project(':libraries:catalog-core')
+    implementation project(':libraries:cloud-core')
     implementation libs.gson
     api libs.okhttp
     implementation 'org.jsoup:jsoup:1.24.1'
