@@ -57,15 +57,16 @@ PY
 package=${artifacts[0]}
 "$tools/aapt2" link -I "$sdk/platforms/android-37.0/android.jar" \
     --manifest "$work/AndroidManifest.xml" -o "$work/unsigned.apk"
-python3 - "$tools/apksigner" "$work" <<'PY'
-import json
+PYTHONPATH=scripts python3 - "$tools/apksigner" "$work" <<'PY'
 import os
 from pathlib import Path
 import subprocess
 import sys
 
+from user_config import read_config
+
 signer, work = map(Path, sys.argv[1:])
-signing = json.loads(Path(os.environ['WUMING_CONFIG_FILE']).read_text())['signing']
+signing = read_config()['signing']
 env = dict(os.environ, UPDATER_CI_STORE_PASS=signing['storePassword'], UPDATER_CI_KEY_PASS=signing['keyPassword'])
 subprocess.run([str(signer), 'sign', '--ks', signing['storeFile'], '--ks-type', signing['storeType'],
                 '--ks-key-alias', signing['keyAlias'], '--ks-pass', 'env:UPDATER_CI_STORE_PASS',
