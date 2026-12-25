@@ -263,6 +263,38 @@ init script; only `UpdateMirrorsInstrumentedTest` methods were executed. The
 application build, ten shared update-policy tests, 24 Python publication tests,
 and three architecture boundary checks passed.
 
+### TV update controls regression tests
+
+`InstalledUpdateControlsTest` exercises the installed Leanback player with the
+separate `無名(test runner)` component. The tests use D-pad input for the Gitee/GitHub
+toggle and the one-click background download. A loopback HTTP transfer stays
+open while the first player screen closes, then finishes and offers installation
+when the update dialog is reopened. A separate test simulates a GitHub transfer
+that steadily delivers under 10% in 45 seconds. It checks that Gitee is tried
+before the second GitHub mirror and that the signed result is verified. The slow
+host test uses injected responses and makes no live mirror calls.
+
+Use a small fixture APK with the target package ID and signing certificate and
+with a version code newer than the installed player. Install only the matching
+instrumentation runner with `adb install -r`. Avoid Gradle connected test tasks
+for this check because they may replace the target app. Run while the TV is idle.
+Set `serial` to the TV's ADB serial, `package_id` to the installed player package,
+and `fixture_apk` to the local fixture file.
+
+```bash
+fixture_sha=$(sha256sum "$fixture_apk" | cut -d' ' -f1)
+adb -s "$serial" shell -T "run-as $package_id sh -c 'test ! -e cache/update-controls-fixture.apk && cat > cache/update-controls-fixture.apk'" < "$fixture_apk"
+adb -s "$serial" shell am instrument -w -r \
+  -e class com.wuming.android.tv.update.InstalledUpdateControlsTest \
+  -e fixture_sha "$fixture_sha" \
+  "$package_id.test/com.wuming.android.tv.ui.ForegroundSmokeRunner"
+adb -s "$serial" shell run-as "$package_id" rm -f cache/update-controls-fixture.apk
+```
+
+The tests verify the fixture and exercise the ready-to-install state without
+installing it. They remove their downloaded copies and restore the previous
+mirror preference. A successful run reports three tests.
+
 The mirrored publisher records the build's full base commit and filename stamp
 in its pending marker and retains `build/.mirrored-debug-identity.json` for later
 `--resume`/`--dry-run` calls. These paths remain anchored to the validated APKs
