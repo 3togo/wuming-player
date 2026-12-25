@@ -29,12 +29,10 @@ path validates the configured pin; generating a verification identity with
 `--ephemeral` does not provision a production identity. The public identity has been established independently; verification builds may
 still use a separate ephemeral identity in an isolated configuration.
 
-No GitHub Actions workflows are supplied. Builds, acceptance and publishing are
-manual. Never commit keystores, passwords, private configuration or Gradle caches.
-Retain and verify encrypted production-key recovery backups outside source control before distribution.
-
-The handoff and publishing mechanisms below describe maintainer tooling.
-APK publishing remains manual; no GitHub Actions workflows are enabled.
+APK publishing remains manual. The TV updater CI uses its own ephemeral test
+identity and does not publish artifacts. Never commit keystores, passwords,
+private configuration or Gradle caches. Retain and verify encrypted production-key
+recovery backups outside source control before distribution.
 
 To prepare a private developer handoff, run
 `python3 scripts/export-signing.py /absolute/private/output --generate-password`.
@@ -294,6 +292,13 @@ adb -s "$serial" shell run-as "$package_id" rm -f cache/update-controls-fixture.
 The tests verify the fixture and exercise the ready-to-install state without
 installing it. They remove their downloaded copies and restore the previous
 mirror preference. A successful run reports three tests.
+
+GitHub Actions runs these three tests on pushes and pull requests targeting
+`engine-updates/encrypted-public-archives`. It builds a Leanback verification APK
+without the optional native Python runtime, generates a small fixture signed with
+the same ephemeral key, and installs the player and runner on a disposable Android
+emulator. The fixture is staged through `run-as`. The job requires all three tests
+to pass and saves the instrumentation and updater logs.
 
 The mirrored publisher records the build's full base commit and filename stamp
 in its pending marker and retains `build/.mirrored-debug-identity.json` for later

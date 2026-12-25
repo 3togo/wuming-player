@@ -9,6 +9,9 @@ bin/
 .env
 .github/*
 !.github/dependabot.yml
+!.github/workflows/
+.github/workflows/*
+!.github/workflows/updater-regressions.yml
 .settings
 *build
 # Gradle output only: `scripts/build/` holds checked-in build scripts, not a build dir.
