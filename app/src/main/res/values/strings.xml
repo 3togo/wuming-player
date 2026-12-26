@@ -684,6 +684,12 @@
     <string name="cloud_check_cancelled">Stream check cancelled.</string>
     <string name="cloud_check_unsupported">This stream address is not supported by the check.</string>
     <string name="cloud_credentials_clear_password">Clear password</string>
+    <string name="update_preferred_mirror">Preferred download mirror: %1$s</string>
+    <string name="update_background_download">Download in background</string>
+    <string name="update_background_started">Downloading update in the background</string>
+    <string name="update_background_ready">Update downloaded. Open Settings to install it.</string>
+    <string name="update_background_cancel">Cancel download</string>
+    <string name="update_install">Install update</string>
     <string name="update_latest">You are up to date</string>
     <string name="update_failed">Unable to update. Please try again.</string>
     <string name="database_recovery_schema">This database needs a compatible app version. Your history, favorites and cloud-copy records have been retained. Export a recovery copy, then install a compatible version and retry. The export contains private data; share it only with someone you trust.</string>

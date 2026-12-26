@@ -124,3 +124,5 @@ if (editionSettings.isFile()) apply from: editionSettings
 include ':libraries:libvio-core'
 
 include ':libraries:hongguo-core'
+
+include ':engine-bridge'

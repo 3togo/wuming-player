@@ -1,0 +1,10 @@
+<resources>
+    <string name="engine_update_action">Update SDK companion</string>
+    <string name="engine_update_bootstrap">Install or update the private SDK companion first.</string>
+    <string name="engine_update_available">SDK update available. Open Settings and choose Update SDK companion.</string>
+    <string name="catalog_update_action">Update catalog</string>
+    <string name="catalog_update_checking">Checking for catalog updates…</string>
+    <string name="catalog_update_complete">Catalog updated.</string>
+    <string name="catalog_update_current">The catalog is up to date.</string>
+    <string name="catalog_update_failed">The catalog could not be updated. Please retry.</string>
+</resources>

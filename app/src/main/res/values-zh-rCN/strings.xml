@@ -649,6 +649,12 @@
     <string name="cloud_check_cancelled">已取消串流检查。</string>
     <string name="cloud_check_unsupported">此串流地址不支持检查。</string>
     <string name="cloud_credentials_clear_password">清空密码</string>
+    <string name="update_preferred_mirror">首选下载镜像：%1$s</string>
+    <string name="update_background_download">在后台下载</string>
+    <string name="update_background_started">正在后台下载更新</string>
+    <string name="update_background_ready">更新已下载，请在设置中安装。</string>
+    <string name="update_background_cancel">取消下载</string>
+    <string name="update_install">安装更新</string>
     <string name="update_latest">已是最新版本</string>
     <string name="update_failed">更新失败，请稍后重试。</string>
     <string name="database_recovery_schema">数据库需要兼容的应用版本。观看记录、收藏和云端副本记录已保留。请先导出恢复副本，再安装兼容版本后重试。副本包含私人数据，请勿公开分享。</string>

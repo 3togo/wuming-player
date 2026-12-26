@@ -893,6 +893,47 @@
                 </com.google.android.material.textview.MaterialTextView>
 
             </androidx.appcompat.widget.LinearLayoutCompat>
+            <androidx.appcompat.widget.LinearLayoutCompat
+                android:id="@+id/engineUpdate"
+                android:tag="settings-row"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/vs_16"
+                android:background="@drawable/shape_item"
+                android:focusable="true"
+                android:focusableInTouchMode="true"
+                android:nextFocusUp="@id/version"
+                android:nextFocusDown="@id/catalogUpdate"
+            android:orientation="horizontal">
+                <com.google.android.material.textview.MaterialTextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/engine_update_action"
+                    android:textColor="?attr/appOnBackground"
+                    android:textSize="@dimen/font_body">
+                    <tag android:id="@id/tag_typography_role" android:value="body" />
+                </com.google.android.material.textview.MaterialTextView>
+            </androidx.appcompat.widget.LinearLayoutCompat>
+        <androidx.appcompat.widget.LinearLayoutCompat
+                android:id="@+id/catalogUpdate"
+                android:tag="settings-row"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/vs_16"
+                android:background="@drawable/shape_item"
+                android:focusable="true"
+                android:focusableInTouchMode="true"
+                android:nextFocusUp="@id/engineUpdate"
+                android:orientation="horizontal">
+                <com.google.android.material.textview.MaterialTextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/catalog_update_action"
+                    android:textColor="?attr/appOnBackground"
+                    android:textSize="@dimen/font_body">
+                    <tag android:id="@id/tag_typography_role" android:value="body" />
+                </com.google.android.material.textview.MaterialTextView>
+            </androidx.appcompat.widget.LinearLayoutCompat>
         </androidx.appcompat.widget.LinearLayoutCompat>
     </androidx.core.widget.NestedScrollView>
 </androidx.appcompat.widget.LinearLayoutCompat>

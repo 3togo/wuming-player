@@ -7682,6 +7682,29 @@
       ],
       "notices": [],
       "publisherPomSha256": "771548b02d957152c682fd0a243c56d2022a4c016880c47ca59df910c0e29a1a"
+    },
+    {
+      "coordinate": "net.lingala.zip4j:zip4j:2.12.0",
+      "scopes": [
+        ":app:leanbackArm64_v8aReleaseRuntimeClasspath",
+        ":app:leanbackArmeabi_v7aReleaseRuntimeClasspath",
+        ":app:mobileArm64_v8aReleaseRuntimeClasspath"
+      ],
+      "publisherLicenses": [
+        {
+          "name": "Apache License, Version 2.0",
+          "url": "https://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "selectedLicense": "Apache-2.0",
+      "cachedArtifactVariants": [
+        {
+          "file": "zip4j-2.12.0.jar",
+          "sha256": "952cb751cd8ea7ec0397edc598ba8c9c772bdb4ab8caf4aa36f32653f0ce8cfa"
+        }
+      ],
+      "notices": [],
+      "publisherPomSha256": "c29a154f34b8bb3bc7e58ef3333528c70a41dfc335a675744845c911dedb4699"
     }
   ],
   "unresolved": []

@@ -29,12 +29,10 @@ path validates the configured pin; generating a verification identity with
 `--ephemeral` does not provision a production identity. The public identity has been established independently; verification builds may
 still use a separate ephemeral identity in an isolated configuration.
 
-No GitHub Actions workflows are supplied. Builds, acceptance and publishing are
-manual. Never commit keystores, passwords, private configuration or Gradle caches.
-Retain and verify encrypted production-key recovery backups outside source control before distribution.
-
-The handoff and publishing mechanisms below describe maintainer tooling.
-APK publishing remains manual; no GitHub Actions workflows are enabled.
+APK publishing remains manual. The TV updater CI uses its own ephemeral test
+identity and does not publish artifacts. Never commit keystores, passwords,
+private configuration or Gradle caches. Retain and verify encrypted production-key
+recovery backups outside source control before distribution.
 
 To prepare a private developer handoff, run
 `python3 scripts/export-signing.py /absolute/private/output --generate-password`.
@@ -165,8 +163,10 @@ variants to `freetogo/TV-updates` on Gitee, updating `channels/debug.json` on th
 `scripts/upload-apks.sh` GitHub publisher remains available separately. For the
 normal dual-host workflow, use `scripts/upload-debug-apks.sh` as described below.
 
-Provide `GITEE_TOKEN` or `GITEE_TOKEN_FILE`; the default token file is
-`~/Desktop/gitee.txt`. Keep credentials outside the repository. Python `requests`
+The publisher reads `~/.config/gitee/TV-updates/token.txt` from the current
+user's home directory. `--token-file` or `GITEE_TOKEN_FILE` can override the file
+path, and `GITEE_TOKEN` can supply the token directly. Keep credentials outside
+the repository. Python `requests`
 is required in addition to the existing build dependencies. Use `--version 652`
 to require an exact new version, `--resume` to publish existing validated APKs,
 or `--dry-run` to validate local artifacts without network access.
@@ -260,6 +260,45 @@ run excluded that class from `*AndroidTestJavaWithJavac` via a temporary Gradle
 init script; only `UpdateMirrorsInstrumentedTest` methods were executed. The
 application build, ten shared update-policy tests, 24 Python publication tests,
 and three architecture boundary checks passed.
+
+### TV update controls regression tests
+
+`InstalledUpdateControlsTest` exercises the installed Leanback player with the
+separate `無名(test runner)` component. The tests use D-pad input for the Gitee/GitHub
+toggle and the one-click background download. A loopback HTTP transfer stays
+open while the first player screen closes, then finishes and offers installation
+when the update dialog is reopened. A separate test simulates a GitHub transfer
+that steadily delivers under 10% in 45 seconds. It checks that Gitee is tried
+before the second GitHub mirror and that the signed result is verified. The slow
+host test uses injected responses and makes no live mirror calls.
+
+Use a small fixture APK with the target package ID and signing certificate and
+with a version code newer than the installed player. Install only the matching
+instrumentation runner with `adb install -r`. Avoid Gradle connected test tasks
+for this check because they may replace the target app. Run while the TV is idle.
+Set `serial` to the TV's ADB serial, `package_id` to the installed player package,
+and `fixture_apk` to the local fixture file.
+
+```bash
+fixture_sha=$(sha256sum "$fixture_apk" | cut -d' ' -f1)
+adb -s "$serial" shell -T "run-as $package_id sh -c 'test ! -e cache/update-controls-fixture.apk && cat > cache/update-controls-fixture.apk'" < "$fixture_apk"
+adb -s "$serial" shell am instrument -w -r \
+  -e class com.wuming.android.tv.update.InstalledUpdateControlsTest \
+  -e fixture_sha "$fixture_sha" \
+  "$package_id.test/com.wuming.android.tv.ui.ForegroundSmokeRunner"
+adb -s "$serial" shell run-as "$package_id" rm -f cache/update-controls-fixture.apk
+```
+
+The tests verify the fixture and exercise the ready-to-install state without
+installing it. They remove their downloaded copies and restore the previous
+mirror preference. A successful run reports three tests.
+
+GitHub Actions runs these three tests on pushes and pull requests targeting
+`engine-updates/encrypted-public-archives`. It builds a Leanback verification APK
+without the optional native Python runtime, generates a small fixture signed with
+the same ephemeral key, and installs the player and runner on a disposable Android
+emulator. The fixture is staged through `run-as`. The job requires all three tests
+to pass and saves the instrumentation and updater logs.
 
 The mirrored publisher records the build's full base commit and filename stamp
 in its pending marker and retains `build/.mirrored-debug-identity.json` for later

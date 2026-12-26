@@ -5,6 +5,8 @@ import com.wuming.android.tv.bean.Episode
 import com.wuming.android.tv.bean.Flag
 import com.wuming.android.tv.bean.Result
 import com.wuming.android.tv.bean.Vod
+import com.wuming.android.tv.player.extractor.CompanionExtractor
+import com.wuming.android.tv.player.extractor.CompanionEngines
 import com.wuming.android.tv.player.extractor.Push
 import com.wuming.android.tv.player.extractor.Strm
 import com.wuming.android.tv.player.extractor.Video
@@ -28,9 +30,11 @@ class Source {
 
     init {
         extractors.addAll(com.wuming.android.tv.edition.AppExtensions.current.beforeLocalExtractors())
+        extractors.add(CompanionExtractor(true))
         extractors.add(Push())
         extractors.add(Strm())
         extractors.addAll(com.wuming.android.tv.edition.AppExtensions.current.afterLocalExtractors())
+        extractors.add(CompanionExtractor(false))
         extractors.add(Video())
         extractors.add(Youtube())
     }
@@ -44,6 +48,7 @@ class Source {
         val episode = iterator.next() ?: return
         val url = episode.getUrl()
         val extensionParser = com.wuming.android.tv.edition.AppExtensions.current.episodeParser(url)
+            ?: CompanionEngines.parser(url)
         if (extensionParser != null) {
             items.add(extensionParser)
             iterator.remove()
@@ -74,13 +79,16 @@ class Source {
     fun fetch(result: Result): String? {
         val uri: Uri = result.url.uri()
         val url: String = result.url.v()
-        if (PlaybackProtocolPolicy.unsupported(url)) {
+        val extractor = getExtractor(uri)
+        if (PlaybackProtocolPolicy.unsupported(url) && extractor !is CompanionExtractor) {
             throw ExtractException(ResUtil.getString(R.string.error_play_protocol_unsupported))
+        }
+        if (extractor is CompanionExtractor && !CompanionEngines.available()) {
+            throw ExtractException(ResUtil.getString(R.string.engine_companion_missing))
         }
         if (url.contains("[") && url.contains("]")) {
             AppLog.i("Source", "IPv6 media URL entered extractor selection")
         }
-        val extractor = getExtractor(uri)
         if (extractor != null) {
             AppLog.i("Source", "Extractor matched: " + extractor.javaClass.simpleName)
             result.setParse(0)
@@ -94,11 +102,15 @@ class Source {
     }
 
     fun stop() {
+        CompanionEngines.stop()
         extractors.forEach { it.stop() }
     }
 
     fun exit() {
-        Task.execute { extractors.forEach { it.exit() } }
+        Task.execute {
+            CompanionEngines.close()
+            extractors.forEach { it.exit() }
+        }
     }
 
     interface Extractor {

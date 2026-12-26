@@ -7,7 +7,6 @@ import copy
 import fcntl
 import importlib.util
 import json
-import os
 from pathlib import Path
 import subprocess
 import sys
@@ -133,8 +132,7 @@ def main():
     parser.add_argument('--cleanup-only', action='store_true', help='Keep the latest three debug APK versions on both hosts without building')
     parser.add_argument('--resume', action='store_true', help='Reuse existing signed APKs, never rebuild')
     parser.add_argument('--dry-run', action='store_true', help='Validate local APKs without contacting either host')
-    parser.add_argument('--token-file', type=Path,
-                        default=Path(os.environ['GITEE_TOKEN_FILE']) if os.environ.get('GITEE_TOKEN_FILE') else None)
+    parser.add_argument('--token-file', type=Path, help='Override the home-relative Gitee token file')
     args = parser.parse_args()
     lock_dir = ROOT / 'build'
     lock_dir.mkdir(exist_ok=True)
@@ -152,9 +150,7 @@ def main():
         if not gitee.REPOSITORY or gitee.REPOSITORY.count('/') != 1:
             raise ValueError('Set WUMING_GITEE_REPOSITORY to your own owner/repository before publishing')
         common.run('gh', 'auth', 'status', '--hostname', 'github.com')
-        token = os.environ.get('GITEE_TOKEN') or (args.token_file.read_text().strip() if args.token_file else '')
-        if not token:
-            raise ValueError('Set GITEE_TOKEN or GITEE_TOKEN_FILE')
+        token = gitee.load_token(args.token_file)
         client = gitee.Gitee(token)
         if client.api()['private']:
             raise ValueError('Gitee update repository must be public')

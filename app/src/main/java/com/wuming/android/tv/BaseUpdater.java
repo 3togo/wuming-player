@@ -3,13 +3,16 @@ import com.wuming.android.tv.setting.AppSettings;
 
 import android.app.Activity;
 import android.view.View;
+import android.widget.TextView;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.lifecycle.DefaultLifecycleObserver;
 import androidx.lifecycle.LifecycleOwner;
+import androidx.lifecycle.Observer;
 
 import com.wuming.android.tv.databinding.DialogUpdateBinding;
 import com.wuming.android.tv.utils.AppLog;
+import com.wuming.android.tv.utils.BackgroundPlayerUpdate;
 import com.wuming.android.tv.utils.Download;
 import com.wuming.android.tv.utils.DialogUtil;
 import com.wuming.android.tv.utils.FileUtil;
@@ -22,9 +25,13 @@ import com.wuming.android.tv.utils.UpdateDownload;
 import com.github.catvod.utils.Path;
 
 import com.wuming.tv.core.design.update.UpdateArtifact;
+import com.wuming.tv.core.design.update.UpdateManifest;
 
 import java.io.File;
 import java.lang.ref.WeakReference;
+import java.net.URI;
+import java.util.Collections;
+import java.util.Locale;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 public abstract class BaseUpdater implements Download.Callback, DefaultLifecycleObserver {
@@ -38,6 +45,7 @@ public abstract class BaseUpdater implements Download.Callback, DefaultLifecycle
     private AlertDialog dialog;
     private WeakReference<LifecycleOwner> lifecycleOwnerRef;
     private boolean forced;
+    private final Observer<BackgroundPlayerUpdate.State> backgroundObserver = this::renderBackgroundState;
 
     private File getFile(UpdateArtifact selected) {
         // REGRESSION WARNING: do not simplify this to a fixed "update.apk" path.
@@ -59,18 +67,18 @@ public abstract class BaseUpdater implements Download.Callback, DefaultLifecycle
         return this;
     }
 
-    private BaseUpdater check() {
-        dismiss();
-        return this;
-    }
-
     public void start(Activity activity) {
-        if (forced && com.wuming.android.tv.edition.AppExtensions.getCurrent().openUpdateSettings(activity)) return;
         if (BuildConfig.BUILD_TYPE.equals("verification") && !BuildConfig.VERIFICATION_UPDATES) {
             if (forced) Notify.show(R.string.updates_verification_unavailable);
             return;
         }
         if (!forced && !AppSettings.getUpdate()) return;
+        if (!forced) com.wuming.android.tv.ui.PrivateComponentUpdates.checkAutomatically(activity);
+        BackgroundPlayerUpdate.State background = BackgroundPlayerUpdate.observeState().getValue();
+        if (background != null) {
+            if (forced) show(activity, background.getArtifact());
+            return;
+        }
         if (forced) Notify.show(R.string.update_check);
         // Home activities may be recreated for configuration changes or task
         // navigation. Automatic update metadata only needs one fetch per app
@@ -94,9 +102,7 @@ public abstract class BaseUpdater implements Download.Callback, DefaultLifecycle
                     removeObserver();
                     return;
                 }
-                artifact = selected;
-                download = new UpdateDownload(selected, getFile(selected));
-                show(activity, selected.getName(), selected.getDescription());
+                show(activity, selected);
             });
         } catch (Exception e) {
             AUTO_CHECK_STARTED.set(false);
@@ -108,22 +114,34 @@ public abstract class BaseUpdater implements Download.Callback, DefaultLifecycle
         }
     }
 
-    private void show(Activity activity, String version, String desc) {
+    private void show(Activity activity, UpdateArtifact selected) {
         if (!isActive(activity)) return;
-        check();
+        dismiss();
+        artifact = selected;
         binding = DialogUpdateBinding.inflate(DialogUtil.inflater(activity));
-        createDialog(activity, ResUtil.getString(R.string.update_version, version));
+        createDialog(activity, ResUtil.getString(R.string.update_version, selected.getName()));
         AlertDialog created = dialog;
         if (created == null) return;
         created.setOnDismissListener(value -> clearDialog(created));
         observe(activity);
         dialog.show();
-        onDialogShown(binding, desc);
+        binding.desc.setText(selected.getDescription());
+        confirmButton().setOnClickListener(this::confirm);
+        cancelButton().setOnClickListener(this::cancel);
+        binding.backgroundDownload.setOnClickListener(view -> startDownload(true));
+        binding.mirrorHost.setOnClickListener(view -> toggleMirrorHost());
+        updateMirrorButton();
+        BackgroundPlayerUpdate.observeState().observeForever(backgroundObserver);
+        if (binding == null) return;
+        if (confirmButton().isEnabled()) confirmButton().requestFocus();
+        else cancelButton().requestFocus();
     }
 
     protected abstract void createDialog(Activity activity, String title);
 
-    protected abstract void onDialogShown(DialogUpdateBinding binding, String desc);
+    protected abstract TextView confirmButton();
+
+    protected abstract TextView cancelButton();
 
     protected void setDialog(AlertDialog dialog) {
         this.dialog = dialog;
@@ -137,18 +155,104 @@ public abstract class BaseUpdater implements Download.Callback, DefaultLifecycle
         return binding;
     }
 
-    protected void cancel(View view) {
+    private void cancel(View view) {
+        BackgroundPlayerUpdate.State background = backgroundForArtifact();
+        if (background != null && background.getApk() == null) BackgroundPlayerUpdate.cancel();
         destroyed = true;
         if (download != null) download.cancel();
         dismiss();
     }
 
-    protected void confirm(View view) {
-        view.setEnabled(false);
-        if (download != null) download.start(this);
+    private void confirm(View view) {
+        BackgroundPlayerUpdate.State background = BackgroundPlayerUpdate.observeState().getValue();
+        if (background != null) {
+            if (backgroundForArtifact() != null && background.getApk() != null) {
+                File apk = background.getApk();
+                if (apk.isFile()) success(apk);
+                else {
+                    BackgroundPlayerUpdate.cancel();
+                    error(ResUtil.getString(R.string.update_failed));
+                }
+            }
+            return;
+        }
+        startDownload(false);
+    }
+
+    private void startDownload(boolean inBackground) {
+        if (download != null || BackgroundPlayerUpdate.observeState().getValue() != null) return;
+        UpdateDownload request = new UpdateDownload(artifact, getFile(artifact));
+        if (inBackground) {
+            dismiss();
+            BackgroundPlayerUpdate.start(artifact, request);
+            return;
+        }
+        confirmButton().setEnabled(false);
+        binding.backgroundDownload.setEnabled(false);
+        binding.mirrorHost.setEnabled(false);
+        download = request;
+        download.start(this);
+    }
+
+    private String alternateMirrorHost() {
+        String current = URI.create(artifact.getUrl()).getHost();
+        String alternate = "gitee.com".equals(current) ? "github.com" : "gitee.com";
+        for (String url : artifact.getUrls()) {
+            if (alternate.equals(URI.create(url).getHost())) return alternate;
+        }
+        return null;
+    }
+
+    private void updateMirrorButton() {
+        boolean available = BackgroundPlayerUpdate.observeState().getValue() == null && alternateMirrorHost() != null;
+        binding.mirrorHost.setVisibility(available ? View.VISIBLE : View.GONE);
+        if (available) {
+            String name = "gitee.com".equals(URI.create(artifact.getUrl()).getHost()) ? "Gitee" : "GitHub";
+            binding.mirrorHost.setText(ResUtil.getString(R.string.update_preferred_mirror, name));
+        }
+    }
+
+    private void toggleMirrorHost() {
+        if (download != null || BackgroundPlayerUpdate.observeState().getValue() != null) return;
+        String alternate = alternateMirrorHost();
+        if (alternate == null) return;
+        artifact = UpdateManifest.newest(Collections.singletonList(artifact), alternate);
+        updateMirrorButton();
+    }
+
+    private BackgroundPlayerUpdate.State backgroundForArtifact() {
+        BackgroundPlayerUpdate.State background = BackgroundPlayerUpdate.observeState().getValue();
+        if (background == null || artifact == null) return null;
+        UpdateArtifact pending = background.getArtifact();
+        return pending.getCode() == artifact.getCode() && pending.getSha256().equals(artifact.getSha256())
+                ? background : null;
+    }
+
+    private void renderBackgroundState(BackgroundPlayerUpdate.State background) {
+        if (binding == null || download != null) return;
+        if (background != null && backgroundForArtifact() == null) {
+            // A check may have been in flight when a different update started.
+            dismiss();
+            return;
+        }
+        binding.backgroundDownload.setVisibility(background == null ? View.VISIBLE : View.GONE);
+        updateMirrorButton();
+        boolean ready = background != null && background.getApk() != null;
+        confirmButton().setEnabled(background == null || ready);
+        if (background == null) confirmButton().setText(R.string.update_confirm);
+        else if (ready) confirmButton().setText(R.string.update_install);
+        else progress(background.getProgress());
+        cancelButton().setText(background == null ? R.string.dialog_negative
+                : ready ? R.string.dialog_close : R.string.update_background_cancel);
+    }
+
+    @Override
+    public void progress(int progress) {
+        if (binding != null) confirmButton().setText(String.format(Locale.getDefault(), "%1$d%%", progress));
     }
 
     private void dismiss() {
+        BackgroundPlayerUpdate.observeState().removeObserver(backgroundObserver);
         AlertDialog current = dialog;
         dialog = null;
         binding = null;
@@ -164,8 +268,7 @@ public abstract class BaseUpdater implements Download.Callback, DefaultLifecycle
         destroyed = true;
         if (download != null) download.cancel();
         dialog = null;
-        binding = null;
-        removeObserver();
+        dismiss();
     }
 
     private void observe(Activity activity) {

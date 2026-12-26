@@ -533,7 +533,7 @@
   "supportingArtifacts": [
     {
       "path": "app/build.gradle",
-      "sha256": "05e97f4c2afc9879b823d8644f3aa19610082e461f1537527fdc917ed0a0d619"
+      "sha256": "59e7ee3db3301474d18b009f9307e3a65bfd97f423cbbfb89de5aad4c8f9c8b0"
     },
     {
       "path": "app/src/androidTest/assets/cast-remux/README.md",
@@ -1165,7 +1165,7 @@
     },
     {
       "path": "docs/public-maven-inventory.json",
-      "sha256": "8a333d2f83992cdbb42b3af89597ca7014819233bb4da07b633a127bb559e1b0"
+      "sha256": "56a7da82c1b152a91711f0826710d462ef631796f76614af5ebd07cc659704ad"
     },
     {
       "path": "docs/public-native-dependency-inventory.json",
@@ -1233,7 +1233,7 @@
     },
     {
       "path": "libraries/design-core/build.gradle",
-      "sha256": "138320d65dd7833cf1a0d9c7ed3aab1b693b5595e1f722e95ebcec55b9deb215"
+      "sha256": "2988634c132d042b7c505805ad4b4fb4348582a1f71f9471512ee373d2ce16ca"
     },
     {
       "path": "libraries/epg-core/build.gradle",
@@ -1357,7 +1357,7 @@
     },
     {
       "path": "settings.gradle",
-      "sha256": "9853e9bc5445dd8a43688afc6fd9c58d5718e0ab1dc2df66e15e26764dd67349"
+      "sha256": "0a65db5e140e084927bfe01f1e06bd7ce6c770c9b2229e3b43bff0f059923551"
     },
     {
       "path": "test-fixtures/synthetic-media-provenance.json",
@@ -2917,7 +2917,7 @@
     },
     {
       "path": "gradle/edition.gradle",
-      "sha256": "fe17c7c40e2e5ea2c35324056edcd3f10a9ae65923c7f27bb87a44d12a31cd8d"
+      "sha256": "3188e12c9eb756f0fb1b6d2342dcf7cb75f68fa1592ea3b2373ec3f79060f689"
     },
     {
       "path": "gradle/edition-defaults.json",

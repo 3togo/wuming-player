@@ -28,6 +28,8 @@ Uncommitted changes are checked before version lookup and building release APKs.
 
 Options:
   --dry-run               Validate local APKs without contacting GitHub.
+  --include-legacy-private Include SDK-free compatibility APKs for older private players.
+  --public-mirror         Verify both public GitHub repositories before advancing feeds.
   --resume                Upload existing APKs without incrementing or rebuilding.
   --allow-dirty           Allow release builds with uncommitted changes.
   --build-root DIRECTORY  Use APKs from another build checkout.
@@ -50,7 +52,7 @@ HELP
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --debug|--release|--leanback|--leanback-lite|--mobile)
+        --debug|--release|--leanback|--leanback-lite|--mobile|--include-legacy-private|--public-mirror)
             selection+=("$1"); shift ;;
         -ld) selection+=(--leanback --debug); shift ;;
         -lld) selection+=(--leanback-lite --debug); shift ;;

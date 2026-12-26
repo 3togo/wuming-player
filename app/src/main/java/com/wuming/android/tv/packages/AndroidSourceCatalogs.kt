@@ -9,6 +9,9 @@ import com.wuming.tv.core.source.config.SourceCatalogStore
 import org.json.JSONObject
 import java.io.File
 import java.io.InputStream
+import com.wuming.tv.core.base.Digests
+import com.wuming.tv.core.source.config.CatalogUpdateLocation
+import com.wuming.tv.core.source.config.SourceCatalogPack
 
 object AndroidSourceCatalogs {
     fun store(context: Context) = SourceCatalogStore(File(context.filesDir, "source-catalog/catalog.json").toPath())
@@ -17,6 +20,23 @@ object AndroidSourceCatalogs {
         .onFailure { AppLog.w("SourceCatalog", "Could not read installed catalog") }.getOrNull()
 
     fun version(context: Context): String? = installed(context)?.catalog?.version
+
+    private fun remoteState(context: Context) = context.getSharedPreferences("companion_catalog_updates", Context.MODE_PRIVATE)
+    fun remoteCode(context: Context): Long = remoteState(context).getLong("code", 0)
+
+    fun refreshRemote(context: Context, location: CatalogUpdateLocation): Boolean = synchronized(this) {
+        if (location.code <= remoteCode(context)) return@synchronized false
+        val (bytes, _) = requireNotNull(context.contentResolver.openInputStream(android.net.Uri.parse(location.uri))).use {
+            SourceCatalogPack.read(it)
+        }
+        require(Digests.sha256Hex(bytes) == location.sha256) { "Catalog checksum mismatch" }
+        // Merge using the existing import policy: keep user additions and the built-in visibility choice.
+        store(context).install(bytes.inputStream(), SourceCatalogStore.Mode.APPEND_UPDATE)
+        check(remoteState(context).edit().putLong("code", location.code).putString("sha256", location.sha256).commit()) {
+            "Could not save catalog update revision"
+        }
+        true
+    }
 
     @JvmStatic
     fun depot(context: Context): JSONObject {

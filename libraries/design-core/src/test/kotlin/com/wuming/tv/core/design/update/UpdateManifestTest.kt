@@ -173,4 +173,78 @@ class UpdateManifestTest {
         assertThrows(IllegalArgumentException::class.java) { select(root.toString()) }
         assertEquals(1, select()!!.urls.size)
     }
+
+    @Test fun privatePlayerCanUseBothGitHubRepositoriesAndGitee() {
+        val root = JsonParser.parseString(manifest()).asJsonObject
+        val asset = root["artifacts"].asJsonArray[0].asJsonObject
+        val pkg = "com.wuming.android.tv.privateedition.verification"
+        root.addProperty("channel", "verification")
+        asset.addProperty("packageName", pkg)
+        val first = "https://github.com/3togo/wuming-player/releases/download/v674/mobile.apk"
+        val second = "https://github.com/3togo/TV-updates/releases/download/v674/mobile.apk"
+        val gitee = "https://gitee.com/freetogo/TV-updates/releases/download/v674/mobile.apk"
+        asset.addProperty("url", first)
+        val mirrors = com.google.gson.JsonArray().apply { add(second); add(gitee) }
+        asset.add("mirrors", mirrors)
+        fun selectPrivate() = UpdateManifest.select(root.toString(), "3togo/wuming-player",
+            "verification", "mobile", "arm64_v8a", pkg, 673)
+        root.addProperty("code", 674)
+        val selected = selectPrivate()!!
+        assertEquals(listOf(first, second, gitee), selected.urls)
+        val prefersGitee = UpdateManifest.newest(listOf(selected), "gitee.com")!!
+        assertEquals(listOf(gitee, first, second), prefersGitee.urls)
+        assertEquals(listOf(first, second, gitee), UpdateManifest.newest(listOf(prefersGitee), "github.com")!!.urls)
+        mirrors.add("https://github.com/3togo/TV-updates/releases/download/v674/other.apk")
+        assertThrows(IllegalArgumentException::class.java) { selectPrivate() }
+    }
+
+    @Test fun onePublicFeedSelectsTheInstalledIdentityWithoutCrossInstalling() {
+        val root = JsonParser.parseString(manifest()).asJsonObject
+        val publicPackage = "com.wuming.android.tv.publicedition.verification"
+        val legacyPackage = "com.wuming.android.tv.privateedition.verification"
+        root.addProperty("channel", "verification")
+        val assets = root.getAsJsonArray("artifacts")
+        val first = assets[0].asJsonObject
+        first.addProperty("packageName", publicPackage)
+        first.addProperty("url", "https://github.com/3togo/wuming-player/releases/download/v/a.apk")
+        val second = first.deepCopy()
+        second.addProperty("packageName", legacyPackage)
+        second.addProperty("url", "https://github.com/3togo/TV-updates/releases/download/v/private-identity.apk")
+        second.addProperty("sha256", "c".repeat(64))
+        assets.add(second)
+        fun choose(pkg: String) = UpdateManifest.select(root.toString(), "3togo/wuming-player",
+            "verification", "mobile", "arm64_v8a", pkg, 1)
+        assertEquals("a".repeat(64), choose(publicPackage)!!.sha256)
+        assertEquals("c".repeat(64), choose(legacyPackage)!!.sha256)
+        assertThrows(IllegalArgumentException::class.java) { choose("com.other.player.verification") }
+        assets.add(second.deepCopy())
+        assertThrows(IllegalArgumentException::class.java) { choose(legacyPackage) }
+        assertNotNull(choose(publicPackage))
+    }
+
+    @Test fun publicRepositoryPairDoesNotAuthorizeUnrelatedRepositories() {
+        assertEquals("3togo/TV-updates", UpdateManifest.githubMirror("3togo/wuming-player"))
+        assertEquals("3togo/wuming-player", UpdateManifest.githubMirror("3togo/TV-updates"))
+        assertNull(UpdateManifest.githubMirror("another/repo"))
+        val json = manifest().replace("3togo/TV-updates", "3togo/wuming-player")
+        assertNotNull(select(json))
+        assertThrows(IllegalArgumentException::class.java) {
+            UpdateManifest.select(json, "another/repo", "debug", "mobile", "arm64_v8a", "com.wuming.android.tv", 1)
+        }
+    }
+    @Test fun identityAwarePlayersUseSeparateFeedPathsFromOlderInstallations() {
+        for (channel in listOf("debug", "release", "verification")) {
+            assertEquals("channels/player-$channel.json", UpdateManifest.playerFeedPath(channel))
+        }
+        assertThrows(IllegalArgumentException::class.java) { UpdateManifest.playerFeedPath("../release") }
+    }
+    @Test fun bothPublicRepositoriesAndTheExistingGiteeFallbackRemainAvailable() {
+        val feeds = UpdateManifest.playerFeeds("3togo/wuming-player", "verification")
+        assertEquals(listOf(
+            "https://raw.githubusercontent.com/3togo/wuming-player/refs/heads/release/catalog-testing/channels/player-verification.json",
+            "https://raw.githubusercontent.com/3togo/TV-updates/refs/heads/release/catalog-testing/channels/player-verification.json",
+            "https://gitee.com/freetogo/TV-updates/raw/catalog-testing/channels/verification.json"), feeds)
+        assertEquals(2, UpdateManifest.playerFeeds("3togo/wuming-player", "release").size)
+        assertTrue(UpdateManifest.playerFeeds("", "verification").isEmpty())
+    }
 }

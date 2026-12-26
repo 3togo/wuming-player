@@ -26,4 +26,23 @@
         </com.google.android.material.textview.MaterialTextView>
 
     </androidx.core.widget.NestedScrollView>
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/mirrorHost"
+        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:visibility="gone"
+        tools:visibility="visible" >
+        <tag android:id="@id/tag_typography_role" android:value="label" />
+    </com.google.android.material.button.MaterialButton>
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/backgroundDownload"
+        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/update_background_download" >
+        <tag android:id="@id/tag_typography_role" android:value="label" />
+    </com.google.android.material.button.MaterialButton>
 </androidx.appcompat.widget.LinearLayoutCompat>

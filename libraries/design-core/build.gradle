@@ -9,6 +9,8 @@ base { archivesName = 'tvbox-design-core' }
 java { withSourcesJar() }
 kotlin { jvmToolchain(17) }
 dependencies {
+    implementation project(':libraries:base-core')
+    implementation 'net.lingala.zip4j:zip4j:2.12.0'
     implementation libs.okhttp
     implementation libs.gson
     testImplementation libs.junit

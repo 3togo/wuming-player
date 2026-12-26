@@ -2,4 +2,7 @@
 <resources>
     <string name="updates_check_action">Check for updates</string>
     <string name="updates_verification_unavailable">Updates are unavailable in the verification build.</string>
+    <string name="engine_companion_missing">This source needs the matching signed private engine companion. Install it separately; ordinary playback and player updates do not need it.</string>
+    <string name="engine_cache_clear_deferred">The player cache was cleared. Active private engine caches will be cleared after their tasks exit.</string>
+    <string name="engine_cache_clear_unavailable">The player cache was cleared, but the private engine cache could not be cleared.</string>
 </resources>

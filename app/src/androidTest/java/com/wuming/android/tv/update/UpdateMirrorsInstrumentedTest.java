@@ -148,6 +148,39 @@ public class UpdateMirrorsInstrumentedTest {
     @Test(timeout = 110000) public void realGithubDownloadAfterGiteeFailure() throws Exception { transfer(true, false, true); }
     @Test(timeout = 110000) public void realGiteeDownloadAfterGithubFailure() throws Exception { transfer(false, false, true); }
 
+    @Test(timeout = 75000) public void slowGithubDownloadSwitchesToGiteeBeforeTheCallTimesOut() throws Exception {
+        List<String> attempts = Collections.synchronizedList(new ArrayList<>());
+        CountDownLatch waitForCancel = new CountDownLatch(1);
+        CountDownLatch done = new CountDownLatch(1);
+        AtomicReference<String> failure = new AtomicReference<>();
+        OkHttpClient http = UpdateClient.apkHttp.newBuilder().addInterceptor(chain -> {
+            String host = chain.request().url().host();
+            attempts.add(host);
+            if (host.equals("github.com")) {
+                try { waitForCancel.await(70, TimeUnit.SECONDS); }
+                catch (InterruptedException error) { throw new IOException(error); }
+                throw new IOException("GitHub call did not switch mirrors early");
+            }
+            return response(chain.request(), apkBody());
+        }).build();
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+            download = new UpdateDownload(artifact(false), destination, http);
+            download.start(new Download.Callback() {
+                @Override public void progress(int value) {}
+                @Override public void error(String message) { failure.set(message); done.countDown(); }
+                @Override public void success(File result) { done.countDown(); }
+            });
+        });
+        try {
+            assertTrue("A slow GitHub download should switch before timing out", done.await(65, TimeUnit.SECONDS));
+            assertNull(failure.get());
+            assertEquals(Arrays.asList("github.com", "gitee.com"), attempts);
+            assertEquals(fixture.length(), destination.length());
+        } finally {
+            waitForCancel.countDown();
+        }
+    }
+
     @Test(timeout = 30000) public void cancelStopsFallbackAndSuppressesDelivery() throws Exception {
         AtomicInteger attempts = new AtomicInteger();
         AtomicInteger callbacks = new AtomicInteger();

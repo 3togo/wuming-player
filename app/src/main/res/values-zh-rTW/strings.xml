@@ -621,6 +621,12 @@
     <string name="cloud_check_cancelled">已取消串流檢查。</string>
     <string name="cloud_check_unsupported">此串流位址不支援檢查。</string>
     <string name="cloud_credentials_clear_password">清空密碼</string>
+    <string name="update_preferred_mirror">首選下載鏡像：%1$s</string>
+    <string name="update_background_download">在背景下載</string>
+    <string name="update_background_started">正在背景下載更新</string>
+    <string name="update_background_ready">更新已下載，請在設定中安裝。</string>
+    <string name="update_background_cancel">取消下載</string>
+    <string name="update_install">安裝更新</string>
     <string name="update_latest">已是最新版本</string>
     <string name="update_failed">更新失敗，請稍後重試。</string>
     <string name="database_recovery_schema">資料庫需要相容的應用程式版本。觀看記錄、收藏與雲端副本記錄已保留。請先匯出復原副本，再安裝相容版本後重試。副本包含私人資料，請勿公開分享。</string>

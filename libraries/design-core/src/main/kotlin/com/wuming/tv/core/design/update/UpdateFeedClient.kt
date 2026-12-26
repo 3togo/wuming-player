@@ -22,7 +22,7 @@ class UpdateFeedClient(
               packageName: String, installedCode: Long, http: OkHttpClient): UpdateArtifact? {
         // A source snapshot has no publishing channel until its maintainer configures one.
         if (repository.isBlank()) return null
-        require(feeds.isNotEmpty() && feeds.size <= 2)
+        require(feeds.isNotEmpty() && feeds.size <= 3)
         val executor = Executors.newFixedThreadPool(feeds.size)
         val results = ExecutorCompletionService<Pair<String, UpdateArtifact?>>(executor)
         val calls = feeds.map { http.newCall(Request.Builder().url(it).build()) }

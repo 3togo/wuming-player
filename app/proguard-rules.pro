@@ -170,3 +170,7 @@
 
 # Edition entry point is selected through BuildConfig, not a direct reference.
 -keep class * implements com.wuming.android.tv.edition.AppExtension { public <init>(); }
+
+// The AC-3 extension registers JNI methods and its output-buffer callback by name.
+-keep class com.wuming.android.tv.player.exo.ac3.FfmpegAudioDecoder { *; }
+-keep class com.wuming.android.tv.player.exo.ac3.FfmpegLibrary { *; }

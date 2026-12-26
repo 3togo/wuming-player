@@ -21,6 +21,22 @@ common = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(common)
 REPOSITORY = os.environ.get('WUMING_GITEE_REPOSITORY', '')
 BRANCH = 'release'
+DEFAULT_TOKEN_FILE = Path('~/.config/gitee/TV-updates/token.txt')
+
+
+def load_token(token_file=None):
+    token = os.environ.get('GITEE_TOKEN')
+    if token:
+        return token
+    override = os.environ.get('GITEE_TOKEN_FILE')
+    path = token_file or (Path(override) if override else DEFAULT_TOKEN_FILE)
+    try:
+        token = Path(path).expanduser().read_text().strip()
+    except FileNotFoundError:
+        token = ''
+    if not token:
+        raise ValueError('Set GITEE_TOKEN or GITEE_TOKEN_FILE, or configure ~/.config/gitee/TV-updates/token.txt')
+    return token
 
 
 class Gitee:
@@ -135,8 +151,7 @@ def main():
     parser.add_argument('--version', type=int, help='Require this exact next version')
     parser.add_argument('--resume', action='store_true', help='Reuse validated APKs without rebuilding')
     parser.add_argument('--dry-run', action='store_true', help='Validate local APKs without network access')
-    parser.add_argument('--token-file', type=Path,
-                        default=Path(os.environ['GITEE_TOKEN_FILE']) if os.environ.get('GITEE_TOKEN_FILE') else None)
+    parser.add_argument('--token-file', type=Path, help='Override the home-relative Gitee token file')
     args = parser.parse_args()
     lock_dir = ROOT / 'build'
     lock_dir.mkdir(exist_ok=True)
@@ -152,9 +167,7 @@ def main():
             return
         if not REPOSITORY or REPOSITORY.count('/') != 1:
             raise ValueError('Set WUMING_GITEE_REPOSITORY to your own owner/repository before publishing')
-        token = os.environ.get('GITEE_TOKEN') or (args.token_file.read_text().strip() if args.token_file else '')
-        if not token:
-            raise ValueError('Set GITEE_TOKEN or GITEE_TOKEN_FILE')
+        token = load_token(args.token_file)
         client = Gitee(token)
         if client.api()['private']:
             raise ValueError('Update repository must be public')

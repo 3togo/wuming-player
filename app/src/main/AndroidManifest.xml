@@ -3,6 +3,7 @@
     xmlns:tools="http://schemas.android.com/tools"
     tools:ignore="ScopedStorage">
 
+    <permission android:name="${applicationId}.permission.ENGINE_NETWORK" android:protectionLevel="signature" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
@@ -59,6 +60,10 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.App"
         tools:replace="android:allowBackup">
+        <provider android:name="com.wuming.tv.engine.bridge.EngineNetworkProvider"
+            android:authorities="${applicationId}.engine-network" android:exported="true"
+            android:permission="${applicationId}.permission.ENGINE_NETWORK" />
+
 
         <provider
             android:name="androidx.core.content.FileProvider"

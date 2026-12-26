@@ -152,6 +152,8 @@ public class SettingFragment extends BaseFragment implements ConfigCallback, Sit
         mBinding.desktopRelay.setOnClickListener(view -> com.wuming.android.tv.player.relay.DesktopRelayDialog.show(requireActivity()));
         mBinding.restore.setOnClickListener(this::onRestore);
         mBinding.version.setOnClickListener(this::onVersion);
+        mBinding.engineUpdate.setOnClickListener(view -> com.wuming.android.tv.ui.PrivateComponentUpdates.openSdk(requireActivity()));
+        mBinding.catalogUpdate.setOnClickListener(view -> com.wuming.android.tv.ui.PrivateComponentUpdates.updateCatalog(requireActivity(), true));
         mBinding.update.setOnClickListener(this::setUpdate);
         mBinding.vod.setOnLongClickListener(this::onVodEdit);
         mBinding.vodHome.setOnClickListener(this::onVodHome);

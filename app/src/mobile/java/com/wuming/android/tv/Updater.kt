@@ -2,9 +2,7 @@ package com.wuming.android.tv
 
 import android.app.Activity
 import android.content.DialogInterface
-import com.wuming.android.tv.databinding.DialogUpdateBinding
 import com.wuming.android.tv.utils.TvAlertDialogBuilder
-import java.util.Locale
 
 open class Updater : BaseUpdater() {
     companion object {
@@ -31,21 +29,7 @@ open class Updater : BaseUpdater() {
         )
     }
 
-    override fun onDialogShown(
-        binding: DialogUpdateBinding,
-        desc: String,
-    ) {
-        getDialog().getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener(this::confirm)
-        getDialog().getButton(DialogInterface.BUTTON_NEGATIVE).setOnClickListener(this::cancel)
-        binding.desc.text = desc
-    }
+    override fun confirmButton() = getDialog().getButton(DialogInterface.BUTTON_POSITIVE)
 
-    override fun progress(progress: Int) {
-        if (getDialog() != null &&
-            getDialog().isShowing
-        ) {
-            getDialog().getButton(DialogInterface.BUTTON_POSITIVE).text =
-                String.format(Locale.getDefault(), "%1\$d%%", progress)
-        }
-    }
+    override fun cancelButton() = getDialog().getButton(DialogInterface.BUTTON_NEGATIVE)
 }
