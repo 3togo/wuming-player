@@ -2,6 +2,7 @@ package com.wuming.android.tv.cloud.opendrive
 
 import android.content.ContentResolver
 import android.net.Uri
+import android.provider.DocumentsContract
 import com.wuming.tv.core.cloud.CredentialBackupCodec
 import com.wuming.tv.core.cloud.CredentialBackupFiles
 import com.wuming.tv.core.cloud.CredentialBackupScope
@@ -29,20 +30,23 @@ object AccountCredentialBackup {
     fun suggestFilename(): String = CredentialBackupFiles.suggestFilename()
 
     @JvmStatic
-    fun resolve(input: String?): File {
+    fun resolve(input: String?, directory: File): File {
         var path = input?.trim() ?: ""
         require(path.isNotEmpty() && !path.contains("://") && path.indexOf('\u0000') < 0) {
             "Enter a local file path"
         }
         if (path == "sdcard" || path.startsWith("sdcard/")) path = "/$path"
         val file = File(path)
-        return if (file.isAbsolute) file else File("/sdcard", path)
+        return if (file.isAbsolute) file else File(directory, path)
     }
 
     @JvmStatic
     @JvmOverloads
     @Throws(Exception::class)
-    fun exportTo(resolver: ContentResolver, uri: Uri, passphrase: CharArray?, scope: CredentialBackupScope? = null): Int {
+    fun exportTo(
+        resolver: ContentResolver, uri: Uri, passphrase: CharArray?,
+        scope: CredentialBackupScope? = null, filename: String? = null,
+    ): Int {
         try {
             val values = AccountCredentialBackupState.capture(scope)
             val count = AccountCredentialBackupState.credentialCount(values)
@@ -51,9 +55,19 @@ object AccountCredentialBackup {
             if (count == 0) return 0
             val encoded = CredentialBackupCodec.encrypt(values, passphrase)
             try {
-                resolver.openOutputStream(uri, "wt")?.use { output: OutputStream ->
-                    output.write(encoded)
-                } ?: throw IllegalStateException("Unable to open backup destination")
+                // Wait until the capture is complete. Cancelling or exporting an empty
+                // group must not leave an empty document in the restore list.
+                val destination = if (filename == null) uri else checkNotNull(
+                    DocumentsContract.createDocument(resolver, uri, "application/json", filename)
+                )
+                try {
+                    resolver.openOutputStream(destination, "wt")?.use { output: OutputStream ->
+                        output.write(encoded)
+                    } ?: throw IllegalStateException("Unable to open backup destination")
+                } catch (failure: Exception) {
+                    if (filename != null) runCatching { DocumentsContract.deleteDocument(resolver, destination) }
+                    throw failure
+                }
             } finally {
                 Arrays.fill(encoded, 0)
             }

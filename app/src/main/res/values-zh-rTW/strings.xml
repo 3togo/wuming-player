@@ -589,7 +589,11 @@
     <string name="video_info_exceeds">解碼器回報：超出能力範圍</string>
     <string name="video_info_unsupported">解碼器回報：不支援此格式</string>
     <string name="cloud_credentials_path">備份檔案路徑</string>
-    <string name="cloud_credentials_path_hint">輸入完整檔案路徑。相對路徑會自動加入 /sdcard/。匯出時，請在現有資料夾中使用新的檔案名稱。</string>
+    <string name="cloud_credentials_path_hint">請輸入憑證資料夾中的新檔名，或輸入新檔案的完整路徑。</string>
+    <string name="cloud_credentials_folder_prompt">請選擇內部儲存空間中的 %1$s/%2$s。如果資料夾不存在，請建立並選擇 %1$s。應用程式會建立 %2$s 子資料夾並記住此位置，供日後匯出和還原使用。</string>
+    <string name="cloud_credentials_choose_folder">選擇資料夾</string>
+    <string name="cloud_credentials_browse">瀏覽檔案</string>
+    <string name="cloud_credentials_folder_empty">此資料夾中沒有備份。</string>
     <string name="cloud_credentials_directory_unavailable">無法建立帳號備份資料夾。</string>
     <string name="cloud_credentials_path_invalid">匯出請使用現有資料夾中的新檔案名稱；匯入請選擇現有檔案。</string>
     <string name="file_import_failed">無法匯入檔案，請確認檔案可存取後再試一次。</string>

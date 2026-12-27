@@ -233,8 +233,8 @@ route credentials through a third-party token exchange.
 
 ## Password-protected account backup
 
-Settings → Cloud Storage → Export accounts saves an encrypted JSON file. Choose the
-file destination, then enter and confirm a passphrase of at least eight characters.
+Settings → Cloud Storage → Export accounts saves an encrypted JSON file.
+Enter and confirm a passphrase of at least eight characters.
 Import accounts opens that file and asks for the same passphrase; it replaces the
 saved cloud drive, Bilibili and WebDAV connector accounts. A wrong password or
 invalid payload is rejected before account state changes. Passwords are not saved in
@@ -279,16 +279,32 @@ secrets in the isolated `.verification` app and covers cookies, connector recove
 unrelated-login isolation, invalid imports, legacy files, password clearing, and
 activity recreation.
 
+On phones, select **Choose folder** the first time you export or restore.
+Grant access to **Internal storage → 無名 → credentials**. If the folder is
+missing, create and select **無名**. The app creates **credentials** inside it.
+Both backup groups share this location. Restore shows the newest backups first.
+Use **Choose folder** in Restore to change the default, or **Browse files** to
+open a single older export without changing the default. After a reinstall or
+a revoked permission, select the folder again.
+
+Leanback and Leanback Lite use the same directory for export and restore.
+On Android 10 and earlier the default is `/sdcard/無名/credentials/` for regular
+builds and `/sdcard/無名(testing)/credentials/` for verification builds.
+A filename without a full path is saved in that folder.
+
 On Android 11 and newer TVs, encrypted account backups are stored in the app's
 external files directory, `Android/data/<installed-package>/files/credentials/`.
 Transfer the backup into that directory before choosing **Restore** in the relevant row.
-The TV picker stays inside the backup directory; it does not need all-files access.
-Phones continue to import through the system document picker. If external storage
+The TV picker stays inside the backup directory without all-files access.
+If external storage
 is unavailable, the TV uses its internal files directory instead. Reinstalling or
 uninstalling the app can remove these app-owned backups; retain the desktop copy.
 Older shared-storage backups are migrated only where Android permits access.
 
-To stage the newest encrypted desktop backup on an attached, authorized device:
+The transfer helper detects the installed TV or mobile launcher and stages files
+in its default folder. If you chose a different mobile folder, use **Browse files**
+to open the transferred backup. To stage the newest encrypted desktop backup on
+an attached, authorized device, run the following commands.
 
 ```sh
 python3 scripts/device/copy-credentials.py --dry-run

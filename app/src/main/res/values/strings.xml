@@ -652,7 +652,11 @@
     <string name="video_info_exceeds">Decoder reports: exceeds capabilities</string>
     <string name="video_info_unsupported">Decoder reports: unsupported format</string>
     <string name="cloud_credentials_path">Backup file path</string>
-    <string name="cloud_credentials_path_hint">Enter a full file path. Relative paths start in /sdcard/. For export, choose a new filename in an existing folder.</string>
+    <string name="cloud_credentials_path_hint">Enter a filename in the credentials folder or a full path to a new file.</string>
+    <string name="cloud_credentials_folder_prompt">Select %1$s/%2$s in internal storage. If the folder does not exist, create %1$s and select it. The app will create the %2$s subfolder and remember it for exports and restores.</string>
+    <string name="cloud_credentials_choose_folder">Choose folder</string>
+    <string name="cloud_credentials_browse">Browse files</string>
+    <string name="cloud_credentials_folder_empty">No backups in this folder.</string>
     <string name="cloud_credentials_directory_unavailable">Unable to create the account backup folder.</string>
     <string name="cloud_credentials_path_invalid">Choose a new export filename in an existing folder, or an existing file to import.</string>
     <string name="tv_web_remote_hint">D-pad: move pointer · OK: click · Hold an arrow at the edge: scroll · Menu / Back: toolbar</string>

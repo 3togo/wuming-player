@@ -40,6 +40,22 @@ object CredentialBackupFiles {
     @JvmStatic
     fun isTooSmall(sizeBytes: Long): Boolean = sizeBytes in 0 until MIN_FILE_BYTES
 
+    data class Entry<T>(val location: T, val name: String, val directory: Boolean,
+                        val modified: Long = 0, val size: Long? = null)
+
+    /** The user may select the credentials directory itself or its parent. */
+    fun <T> directory(root: T, name: String, list: (T) -> List<Entry<T>>, create: (T, String) -> T): T {
+        if (name == DIRECTORY_NAME) return root
+        val existing = list(root).firstOrNull { it.name == DIRECTORY_NAME }
+            ?: return create(root, DIRECTORY_NAME)
+        require(existing.directory) { "A file occupies the backup folder path" }
+        return existing.location
+    }
+
+    fun <T> newestFirst(entries: List<Entry<T>>): List<Entry<T>> =
+        entries.filter { !it.directory && isBackupFileName(it.name) && (it.size == null || !isTooSmall(it.size)) }
+            .sortedByDescending { it.modified }
+
     /**
      * What to do with a backup found in a legacy directory. A legacy copy is relocated only while
      * its name is still unused by the target directory; a duplicate is discarded rather than

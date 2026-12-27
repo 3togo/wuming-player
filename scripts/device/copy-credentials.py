@@ -62,7 +62,9 @@ def select_one(values, requested, label, option):
     return values[0]
 
 
-def destination(sdk, package):
+def destination(sdk, package, *, tv):
+    if not tv:
+        return '/sdcard/無名/credentials'
     if sdk >= 30:
         return f'/sdcard/Android/data/{package}/files/credentials'
     label = '無名(testing)' if package.endswith('.verification') else '無名'
@@ -97,11 +99,17 @@ def main(argv=None):
         sdk = int(shell('getprop', 'ro.build.version.sdk'))
         if sdk < 26:
             raise ValueError('This Android version is below the supported minimum (Android 8)')
-        folder = destination(sdk, package)
+        # Both TV modes declare LEANBACK_LAUNCHER. The mobile build may also be
+        # installed on a TV, so use the installed app's manifest, not the hardware.
+        activity = shell('cmd', 'package', 'resolve-activity', '--brief', '-a',
+                         'android.intent.action.MAIN', '-c', 'android.intent.category.LEANBACK_LAUNCHER',
+                         '-p', package)
+        tv = any(line.startswith(package + '/') for line in activity.splitlines())
+        folder = destination(sdk, package, tv=tv)
         target = folder + '/' + source.name
         digest = hashlib.sha256(data).hexdigest()
         print(f'Backup: {source}\nDevice: {serial}\nApp: {package}\nAndroid API: {sdk}\nDestination: {target}\nSHA-256: {digest}')
-        if sdk >= 30:
+        if tv and sdk >= 30:
             print('Requires the scoped-storage credential picker fix to list this app-owned folder.')
         if args.dry_run:
             print('Dry run: no files changed.')

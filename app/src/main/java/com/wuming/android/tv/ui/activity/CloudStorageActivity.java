@@ -2,6 +2,7 @@ package com.wuming.android.tv.ui.activity;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.provider.DocumentsContract;
 import android.text.InputType;
@@ -21,9 +22,9 @@ import com.wuming.android.tv.cloud.CloudStorageProvider;
 import com.wuming.tv.core.cloud.OpenDriveAccountSnapshot;
 import com.wuming.android.tv.cloud.opendrive.OpenDriveTokenManager;
 import com.wuming.android.tv.cloud.opendrive.AccountCredentialBackup;
+import com.wuming.android.tv.cloud.opendrive.CredentialDocuments;
 import com.wuming.tv.core.cloud.CredentialBackupFiles;
 import com.wuming.tv.core.cloud.CredentialBackupScope;
-import com.wuming.tv.core.cloud.LegacyCredentialBackupAction;
 import com.wuming.tv.core.cloud.OpenDriveTokenState;
 import com.wuming.android.tv.cloud.opendrive.WebDavConnectorFeature;
 import com.wuming.android.tv.databinding.ActivityCloudStorageBinding;
@@ -58,22 +59,17 @@ public class CloudStorageActivity extends BaseActivity implements OpenDriveAccou
     private OpenDriveLoginDialog loginDialog;
     private BilibiliLoginDialog bilibiliLoginDialog;
     private int refreshGeneration;
-    private android.net.Uri pendingExportUri;
+    private Uri pendingExportUri;
     private androidx.appcompat.app.AlertDialog passphraseDialog;
-    private android.net.Uri pendingImportUri;
+    private Uri pendingImportUri;
     private CredentialBackupScope backupScope = CredentialBackupScope.APP_ACCOUNTS;
 
-    private final ActivityResultLauncher<String> exportLauncher = registerForActivityResult(
-            new ActivityResultContracts.CreateDocument("application/json") {
-                @Override
-                public Intent createIntent(android.content.Context context, String input) {
-                    return super.createIntent(context, input).putExtra(
-                            DocumentsContract.EXTRA_INITIAL_URI, credentialBackupDocumentUri());
-                }
-            }, uri -> {
-                if (uri == null) return;
-                pendingExportUri = uri;
-                showExportPassphrase();
+    private boolean choosingExportFolder;
+    private boolean openingFolder;
+    private androidx.appcompat.app.AlertDialog folderDialog;
+    private final ActivityResultLauncher<Uri> folderLauncher = registerForActivityResult(
+            new ActivityResultContracts.OpenDocumentTree(), tree -> {
+                if (tree != null) openMobileFolder(choosingExportFolder, tree);
             });
 
     private final ActivityResultLauncher<String[]> importLauncher = registerForActivityResult(
@@ -143,15 +139,16 @@ public class CloudStorageActivity extends BaseActivity implements OpenDriveAccou
         binding.list.setLayoutManager(new LinearLayoutManager(this));
         binding.list.setAdapter(adapter = new OpenDriveAccountAdapter(tokens, this));
         if (savedInstanceState != null) {
+            choosingExportFolder = savedInstanceState.getBoolean("choosingExportFolder");
             backupScope = CredentialBackupScope.valueOf(savedInstanceState.getString(
                     "credentialBackupScope", CredentialBackupScope.APP_ACCOUNTS.name()));
             String export = savedInstanceState.getString("credentialExportUri");
             String restore = savedInstanceState.getString("credentialImportUri");
             if (export != null) {
-                pendingExportUri = android.net.Uri.parse(export);
+                pendingExportUri = Uri.parse(export);
                 showExportPassphrase();
             } else if (restore != null) {
-                pendingImportUri = android.net.Uri.parse(restore);
+                pendingImportUri = Uri.parse(restore);
                 showImportPassphrase();
             }
         }
@@ -165,21 +162,89 @@ public class CloudStorageActivity extends BaseActivity implements OpenDriveAccou
     }
 
     private void openBackup(boolean exporting, CredentialBackupScope scope) {
+        if (openingFolder) return;
         backupScope = scope;
-        if (exporting) {
-            String filename = scope.suggestFilename();
-            if (Util.isLeanback()) showCredentialPath(true, filename);
-            else exportLauncher.launch(filename);
-        } else if (Util.isLeanback()) {
+        if (!Util.isLeanback()) {
+            openMobileFolder(exporting, null);
+        } else if (exporting) {
+            showCredentialPath(scope.suggestFilename());
+        } else {
             PermissionUtil.requestFile(this, granted -> {
                 if (!granted || !alive(this) || !prepareCredentialDirectory()) return;
                 migrateLegacyCredentialFiles();
                 FileChooser.from(tvImportLauncher).show(credentialBackupDirectory(), ".json");
             });
-        } else {
-            migrateLegacyCredentialFiles();
-            importLauncher.launch(new String[]{"application/json", "application/octet-stream"});
         }
+    }
+
+    private void openMobileFolder(boolean exporting, Uri selection) {
+        openingFolder = true;
+        CredentialDocuments documents = new CredentialDocuments(getApplicationContext());
+        Task.submitLarge(() -> {
+            CredentialDocuments.Folder folder;
+            try {
+                folder = documents.open(selection);
+            } catch (Exception unavailable) {
+                folder = null;
+            }
+            CredentialDocuments.Folder result = folder;
+            runOnUiThread(() -> {
+                openingFolder = false;
+                if (!alive(this)) return;
+                if (result == null) {
+                    if (selection != null) Notify.show(R.string.cloud_credentials_directory_unavailable);
+                    chooseBackupFolder(exporting);
+                } else if (exporting) {
+                    pendingExportUri = result.getUri();
+                    showExportPassphrase();
+                } else {
+                    showMobileBackups(result);
+                }
+            });
+        });
+    }
+
+    private void chooseBackupFolder(boolean exporting) {
+        choosingExportFolder = exporting;
+        TvAlertDialogBuilder dialog = new TvAlertDialogBuilder(this, R.style.DarkDialogStyle);
+        dialog.setMessage(getString(R.string.cloud_credentials_folder_prompt,
+                getString(R.string.legacy_app_name), CredentialBackupFiles.DIRECTORY_NAME))
+                .setPositiveButton(R.string.cloud_credentials_choose_folder,
+                        (ignored, which) -> folderLauncher.launch(credentialBackupDocumentUri()))
+                .setNegativeButton(android.R.string.cancel, null);
+        if (!exporting) dialog.setNeutralButton(R.string.cloud_credentials_browse,
+                (ignored, which) -> browseBackup());
+        showFolderDialog(dialog);
+    }
+
+    private void showFolderDialog(TvAlertDialogBuilder builder) {
+        folderDialog = builder.create();
+        folderDialog.setOnDismissListener(dialog -> {
+            if (folderDialog == dialog) folderDialog = null;
+        });
+        folderDialog.show();
+    }
+
+    private void browseBackup() {
+        importLauncher.launch(new String[]{"application/json", "application/octet-stream"});
+    }
+
+    private void showMobileBackups(CredentialDocuments.Folder folder) {
+        java.util.List<CredentialBackupFiles.Entry<Uri>> entries = folder.getBackups();
+        TvAlertDialogBuilder dialog = new TvAlertDialogBuilder(this, R.style.DarkDialogStyle);
+        dialog.setTitle(backupTitle(R.string.cloud_credentials_import_title))
+                .setNegativeButton(android.R.string.cancel, null)
+                .setNeutralButton(R.string.cloud_credentials_browse, (ignored, which) -> browseBackup())
+                .setPositiveButton(R.string.cloud_credentials_choose_folder,
+                        (ignored, which) -> folderLauncher.launch(credentialBackupDocumentUri()));
+        choosingExportFolder = false;
+        if (entries.isEmpty()) dialog.setMessage(R.string.cloud_credentials_folder_empty);
+        else dialog.setItems(entries.stream().map(CredentialBackupFiles.Entry::getName).toArray(String[]::new),
+                (ignored, which) -> {
+                    pendingImportUri = entries.get(which).getLocation();
+                    showImportPassphrase();
+                });
+        showFolderDialog(dialog);
     }
 
     private String backupTitle(int operation) {
@@ -193,10 +258,8 @@ public class CloudStorageActivity extends BaseActivity implements OpenDriveAccou
     }
 
     private File credentialBackupDirectory() {
-        // Scoped storage hides shell/USB-copied JSON in arbitrary shared folders on
-        // Android 11+. The TV uses a filesystem picker, so keep its backups in
-        // app-owned storage; phones continue to use the document provider.
-        if (Util.isLeanback() && android.os.Build.VERSION.SDK_INT >= 30) {
+        // Only the TV filesystem picker needs a path. Scoped storage limits it to app files.
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
             File external = getExternalFilesDir(null);
             return new File(external != null ? external : getFilesDir(), CredentialBackupFiles.DIRECTORY_NAME);
         }
@@ -207,10 +270,9 @@ public class CloudStorageActivity extends BaseActivity implements OpenDriveAccou
         return new File(Path.root(), getString(R.string.backup_storage_name));
     }
 
-    private android.net.Uri credentialBackupDocumentUri() {
-        // The platform's primary storage document ID uses a path relative to Path.root().
-        // Supply the same location to both SAF contracts without requiring broad file access.
-        String relative = Path.root().toPath().relativize(credentialBackupDirectory().toPath()).toString();
+    private Uri credentialBackupDocumentUri() {
+        // Mobile editions share the user-visible export folder, including testing builds.
+        String relative = getString(R.string.legacy_app_name) + "/" + CredentialBackupFiles.DIRECTORY_NAME;
         return DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:" + relative);
     }
 
@@ -227,7 +289,7 @@ public class CloudStorageActivity extends BaseActivity implements OpenDriveAccou
         java.util.LinkedHashSet<String> names = new java.util.LinkedHashSet<>();
         names.add(getString(R.string.backup_storage_name));
         String legacyName = getString(R.string.legacy_app_name);
-        if (!names.contains(legacyName)) names.add(legacyName);
+        names.add(legacyName);
         for (String name : names) {
             File base = new File(Path.root(), name);
             directories.add(base);
@@ -249,13 +311,8 @@ public class CloudStorageActivity extends BaseActivity implements OpenDriveAccou
             if (backups == null || backups.length == 0) continue;
             for (File file : backups) {
                 File dest = new File(target, file.getName());
-                // Shared policy: relocate only while the name is still free in the target, otherwise
-                // discard the legacy copy rather than overwrite or rename the one already held there.
-                if (CredentialBackupFiles.relocation(file.length(), dest.exists()) == LegacyCredentialBackupAction.MOVE) {
-                    file.renameTo(dest);
-                } else {
-                    file.delete();
-                }
+                // A matching filename alone does not establish that two backups are identical.
+                if (!dest.exists()) file.renameTo(dest);
             }
         }
     }
@@ -273,7 +330,7 @@ public class CloudStorageActivity extends BaseActivity implements OpenDriveAccou
         }
     }
 
-    private void showCredentialPath(boolean exporting, String filename) {
+    private void showCredentialPath(String filename) {
         PermissionUtil.requestFile(this, granted -> {
             if (!granted || !alive(this) || !prepareCredentialDirectory()) return;
             LinearLayout fields = new LinearLayout(this);
@@ -289,7 +346,7 @@ public class CloudStorageActivity extends BaseActivity implements OpenDriveAccou
             path.setText(new File(credentialBackupDirectory(), filename).getPath());
             fields.addView(path);
             androidx.appcompat.app.AlertDialog dialog = new TvAlertDialogBuilder(this, R.style.DarkDialogStyle)
-                    .setTitle(backupTitle(exporting ? R.string.cloud_credentials_export_title : R.string.cloud_credentials_import_title))
+                    .setTitle(backupTitle(R.string.cloud_credentials_export_title))
                     .setView(fields)
                     .setNegativeButton(android.R.string.cancel, null)
                     .setPositiveButton(android.R.string.ok, null)
@@ -299,16 +356,10 @@ public class CloudStorageActivity extends BaseActivity implements OpenDriveAccou
                 dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
                     File file;
                     try {
-                        file = AccountCredentialBackup.resolve(path.getText().toString());
+                        file = AccountCredentialBackup.resolve(path.getText().toString(), credentialBackupDirectory());
                         path.setText(file.getPath());
                         File parent = file.getParentFile();
-                        if (exporting && credentialBackupDirectory().equals(parent)
-                                && !parent.isDirectory() && !parent.mkdirs()) {
-                            path.setError(getString(R.string.cloud_credentials_path_invalid));
-                            return;
-                        }
-                        if (exporting ? file.exists() || file.getParentFile() == null
-                                || !file.getParentFile().isDirectory() : !file.isFile()) {
+                        if (file.exists() || parent == null || !parent.isDirectory()) {
                             path.setError(getString(R.string.cloud_credentials_path_invalid));
                             return;
                         }
@@ -317,13 +368,8 @@ public class CloudStorageActivity extends BaseActivity implements OpenDriveAccou
                         return;
                     }
                     dialog.dismiss();
-                    if (exporting) {
-                        pendingExportUri = android.net.Uri.fromFile(file);
-                        showExportPassphrase();
-                    } else {
-                        pendingImportUri = android.net.Uri.fromFile(file);
-                        showImportPassphrase();
-                    }
+                    pendingExportUri = Uri.fromFile(file);
+                    showExportPassphrase();
                 });
             });
             passphraseDialog = dialog;
@@ -351,7 +397,7 @@ public class CloudStorageActivity extends BaseActivity implements OpenDriveAccou
                     if (value.length() < 8) {
                         password.setError(getString(R.string.cloud_credentials_passphrase_short));
                     } else {
-                        android.net.Uri uri = pendingExportUri;
+                        Uri uri = pendingExportUri;
                         CredentialBackupScope scope = backupScope;
                         pendingExportUri = null;
                         char[] passphrase = value.toCharArray();
@@ -388,7 +434,7 @@ public class CloudStorageActivity extends BaseActivity implements OpenDriveAccou
                         password.setError(getString(R.string.cloud_credentials_passphrase_short));
                         return;
                     }
-                    android.net.Uri uri = pendingImportUri;
+                    Uri uri = pendingImportUri;
                     CredentialBackupScope scope = backupScope;
                     pendingImportUri = null;
                     char[] passphrase = value.toCharArray();
@@ -506,10 +552,11 @@ public class CloudStorageActivity extends BaseActivity implements OpenDriveAccou
         return field;
     }
 
-    private void exportCredentials(android.net.Uri uri, char[] passphrase, CredentialBackupScope scope) {
+    private void exportCredentials(Uri uri, char[] passphrase, CredentialBackupScope scope) {
         int exported = -1;
         try {
-            exported = AccountCredentialBackup.exportTo(getContentResolver(), uri, passphrase, scope);
+            exported = AccountCredentialBackup.exportTo(getContentResolver(), uri, passphrase, scope,
+                    DocumentsContract.isTreeUri(uri) ? scope.suggestFilename() : null);
         } catch (Exception ignored) {
             clear(passphrase);
         }
@@ -522,7 +569,7 @@ public class CloudStorageActivity extends BaseActivity implements OpenDriveAccou
         });
     }
 
-    private void importCredentials(android.net.Uri uri, char[] passphrase, CredentialBackupScope scope) {
+    private void importCredentials(Uri uri, char[] passphrase, CredentialBackupScope scope) {
         int imported = -1;
         int failureMessage = R.string.cloud_credentials_import_failed;
         try {
@@ -692,6 +739,7 @@ public class CloudStorageActivity extends BaseActivity implements OpenDriveAccou
     @Override
     protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
+        state.putBoolean("choosingExportFolder", choosingExportFolder);
         state.putString("credentialBackupScope", backupScope.name());
         if (pendingExportUri != null) state.putString("credentialExportUri", pendingExportUri.toString());
         if (pendingImportUri != null) state.putString("credentialImportUri", pendingImportUri.toString());
@@ -720,6 +768,8 @@ public class CloudStorageActivity extends BaseActivity implements OpenDriveAccou
         bilibiliLoginDialog = null;
         refreshGeneration++;
         tokens = null;
+        if (folderDialog != null) folderDialog.dismiss();
+        folderDialog = null;
         if (passphraseDialog != null) passphraseDialog.dismiss();
         passphraseDialog = null;
         pendingExportUri = null;

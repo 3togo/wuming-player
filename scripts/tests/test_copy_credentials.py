@@ -17,11 +17,16 @@ spec.loader.exec_module(copy)
 class CredentialCopyTest(unittest.TestCase):
     def test_android_destinations_and_editions(self):
         for sdk in (26, 28, 29):
-            self.assertEqual('/sdcard/無名/credentials', copy.destination(sdk, 'com.wuming.android.tv.publicedition'))
-            self.assertEqual('/sdcard/無名(testing)/credentials', copy.destination(sdk, 'com.wuming.android.tv.privateedition.verification'))
+            self.assertEqual('/sdcard/無名/credentials', copy.destination(sdk, 'com.wuming.android.tv.publicedition', tv=True))
+            self.assertEqual('/sdcard/無名(testing)/credentials', copy.destination(sdk, 'com.wuming.android.tv.privateedition.verification', tv=True))
         for sdk in (30, 33, 37):
             package = 'com.wuming.android.tv.privateedition.verification'
-            self.assertEqual(f'/sdcard/Android/data/{package}/files/credentials', copy.destination(sdk, package))
+            self.assertEqual(f'/sdcard/Android/data/{package}/files/credentials', copy.destination(sdk, package, tv=True))
+
+    def test_phone_uses_shared_picker_folder_even_on_scoped_storage(self):
+        for sdk in (26, 29, 30, 36):
+            for package in ('com.wuming.android.tv', 'com.wuming.android.tv.privateedition.verification'):
+                self.assertEqual('/sdcard/無名/credentials', copy.destination(sdk, package, tv=False))
 
     def test_newest_uses_modification_time_and_ignores_other_files(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -77,6 +82,8 @@ class CredentialCopyTest(unittest.TestCase):
                     return 'package:com.wuming.android.tv.privateedition.verification'
                 if args[-1] == 'getprop ro.build.version.sdk':
                     return '30'
+                if 'LEANBACK_LAUNCHER' in args[-1]:
+                    return 'com.wuming.android.tv.privateedition.verification/.HomeActivity'
                 if 'push' in args:
                     uploaded.append(Path(args[-2]).read_bytes())
                 if 'pull' in args:
@@ -87,6 +94,7 @@ class CredentialCopyTest(unittest.TestCase):
             with patch.object(copy, 'run', side_effect=fake_run), patch.object(copy, 'read_backup', return_value=b'encrypted'), contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
                 self.assertEqual(0, copy.main(['--file', str(source)]))
                 self.assertEqual([b'encrypted'], uploaded)
+                self.assertTrue(any('Android/data/com.wuming.android.tv.privateedition.verification/files/credentials' in call[-1] for call in calls))
                 self.assertTrue(any('mv -n' in call[-1] for call in calls))
                 calls.clear(); uploaded.clear(); exists[0] = True
                 self.assertEqual(1, copy.main(['--file', str(source)]))

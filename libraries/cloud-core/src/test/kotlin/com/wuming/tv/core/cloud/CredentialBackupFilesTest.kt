@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.wuming.tv.core.cloud.CredentialBackupFiles.Entry
 
 class CredentialBackupFilesTest {
 
@@ -38,5 +39,35 @@ class CredentialBackupFilesTest {
         assertEquals(LegacyCredentialBackupAction.MOVE, CredentialBackupFiles.relocation(size, false))
         assertEquals(LegacyCredentialBackupAction.DISCARD, CredentialBackupFiles.relocation(size, true))
         assertEquals(LegacyCredentialBackupAction.DISCARD, CredentialBackupFiles.relocation(0L, false))
+    }
+
+    @Test fun directFolderGrantNeverCreatesNestedCredentials() {
+        assertEquals("chosen", CredentialBackupFiles.directory("chosen", "credentials",
+            { error("unneeded listing") }, { _, _ -> error("nested directory") }))
+    }
+
+    @Test fun parentGrantCreatesOnceAndReusesTheSameDirectoryForRestore() {
+        val entries = mutableListOf<Entry<String>>()
+        repeat(2) {
+            val folder = CredentialBackupFiles.directory("parent", "無名", { entries }) { root, name ->
+                entries.add(Entry("$root/$name", name, true))
+                entries.single().location
+            }
+            assertEquals("parent/credentials", folder)
+        }
+        assertEquals(1, entries.size)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun aFileNamedCredentialsIsNeverOverwritten() {
+        CredentialBackupFiles.directory("parent", "無名", { listOf(Entry("file", "credentials", false)) },
+            { _, _ -> error("would overwrite") })
+    }
+
+    @Test fun restoreListsBothScopesNewestFirstAndSkipsUnusableFiles() {
+        val account = Entry("a", CredentialBackupScope.APP_ACCOUNTS.suggestFilename(), false, 2, 2048)
+        val qr = Entry("b", CredentialBackupScope.AI_DRAMA_QR.suggestFilename(), false, 5)
+        val entries = listOf(account, qr, qr.copy(size = 0), qr.copy(directory = true), qr.copy(name = "other.json"))
+        assertEquals(listOf(qr, account), CredentialBackupFiles.newestFirst(entries))
     }
 }
