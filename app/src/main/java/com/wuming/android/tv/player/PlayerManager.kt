@@ -49,14 +49,13 @@ import kotlin.math.min
 import master.flame.danmaku.ui.widget.DanmakuView
 
 open class PlayerManager constructor(
-    private val callback: Callback?,
+    @Volatile private var callback: Callback?,
     injectedEngine: PlayerEngine?,
     private val trackExecutor: Executor,
     private val trackLoader: Function<String, List<Track>>,
 ) : ParseCallback {
 
     private var runnable: Runnable
-    private val callbackRef = WeakReference<Callback>(callback)
     @Volatile private var engine: PlayerEngine?
     @Volatile private var danPlayer: DanPlayer? = null
     private var videoSize: VideoSize? = null
@@ -250,10 +249,11 @@ open class PlayerManager constructor(
     }
 
     fun release() {
+        // Keep inline callbacks alive during playback, then drop the owner before teardown.
+        callback = null
         relayAssistance.close()
         cancelPendingPlaybackWork()
         tasks.close()
-        callbackRef.clear()
         stopParse()
         danPlayer?.release()
         danPlayer = null
@@ -396,7 +396,7 @@ open class PlayerManager constructor(
         val p = engine.rebuild(listener)
         player = p
         danPlayer?.attachPlayer(p)
-        callbackRef.get()?.onPlayerRebuild(p)
+        callback?.onPlayerRebuild(p)
     }
 
     fun start(spec: PlaySpec, timeout: Long) {
@@ -448,7 +448,7 @@ open class PlayerManager constructor(
         relayAssistance.prepare(spec)
         val blockedMessage = if (VideoNetworkPolicy.isNetworkVideo(spec.getUrl())) VideoNetworkPolicy.blockedMessage() else 0
         if (blockedMessage != 0) {
-            callbackRef.get()?.onError(ResUtil.getString(blockedMessage))
+            callback?.onError(ResUtil.getString(blockedMessage))
             return
         }
         val nextCopy = OpenDriveCopyUsage.pin(spec.getHeaders())
@@ -473,7 +473,7 @@ open class PlayerManager constructor(
         }
         relayAssistance.stateChanged()
         if (request != generation) return
-        callbackRef.get()?.onPrepare()
+        callback?.onPrepare()
     }
 
     fun startBrowse(spec: PlaySpec) {
@@ -516,7 +516,7 @@ open class PlayerManager constructor(
     }
 
     override fun onParseError() {
-        callbackRef.get()?.onError(ResUtil.getString(R.string.error_play_parse))
+        callback?.onError(ResUtil.getString(R.string.error_play_parse))
     }
 
     interface Callback {
@@ -591,7 +591,7 @@ open class PlayerManager constructor(
             })
             manager.trackTask = lookup
             manager.trackExecutor.execute(lookup)
-            manager.callbackRef.get()?.onTracksChanged()
+            manager.callback?.onTracksChanged()
         }
 
         override fun onPlayerError(e: PlaybackException) {
@@ -610,7 +610,7 @@ open class PlayerManager constructor(
                 manager.setMediaItem(); return
             }
             if (++manager.retry > 3) {
-                manager.callbackRef.get()?.onError(engine.getErrorMessage(e))
+                manager.callback?.onError(engine.getErrorMessage(e))
                 return
             }
             when (action) {
@@ -626,7 +626,7 @@ open class PlayerManager constructor(
                     manager.tasks.post(manager.decodeRetry!!, 1000L * manager.retry)
                 }
                 PlayerEngine.ErrorAction.REFRESH -> {
-                    manager.callbackRef.get()?.onRefreshUrl()
+                    manager.callback?.onRefreshUrl()
                 }
                 PlayerEngine.ErrorAction.RETRY -> {
                     val generation = manager.generation
@@ -640,7 +640,7 @@ open class PlayerManager constructor(
                     manager.tasks.post(manager.decodeRetry!!, engine.pendingRetryDelayMs())
                 }
                 PlayerEngine.ErrorAction.FATAL -> {
-                    manager.callbackRef.get()?.onError(engine.getErrorMessage(e))
+                    manager.callback?.onError(engine.getErrorMessage(e))
                 }
             }
         }
@@ -659,7 +659,7 @@ open class PlayerManager constructor(
             if (com.wuming.android.tv.player.relay.DesktopRelayClient.fallback(manager.spec)) {
                 manager.setMediaItem(); return
             }
-            manager.callbackRef.get()?.onError(ResUtil.getString(R.string.error_play_timeout))
+            manager.callback?.onError(ResUtil.getString(R.string.error_play_timeout))
         }
     }
 

@@ -129,12 +129,17 @@ public class PlayerManagerInstrumentedTest {
     }
 
     @Test
-    public void releaseDetachesListenerReleasesEngineAndIsIdempotent() {
+    public void releaseDetachesListenerReleasesEngineAndIsIdempotent() throws ReflectiveOperationException {
         FakeEngine engine = new FakeEngine();
         manager = new PlayerManager(new RecordingCallback(), engine);
         assertNotNull(engine.playerHandler.listener);
 
+        // Check ownership directly. Silence after release alone cannot detect a retained service.
+        var owner = PlayerManager.class.getDeclaredField("callback");
+        owner.setAccessible(true);
+        assertNotNull(owner.get(manager));
         manager.release();
+        assertNull(owner.get(manager));
         manager.release();
 
         assertEquals(1, engine.releaseCount);
