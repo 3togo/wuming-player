@@ -233,15 +233,16 @@ androidComponents {
 tasks.register("testKeyLogic") {
     group = "verification"
     description = "Runs the fast JVM regression suite for mobile and both TV modes."
-    dependsOn "testMobileArm64_v8aVerificationUnitTest", "testLeanbackArm64_v8aVerificationUnitTest", "testLeanback_liteArm64_v8aVerificationUnitTest"
+    ["Mobile", "Leanback", "Leanback_lite"].each { mode ->
+        dependsOn "test${mode}Arm64_v8aVerificationUnitTest"
+    }
 }
 
 tasks.register("verifyAndroidMemory") {
     group = "verification"
     description = "Runs memory regressions, compiles every Android mode/ABI, and builds isolated device fixtures."
-    dependsOn ":quickjs:testDebugUnitTest"
+    dependsOn ":quickjs:testDebugUnitTest", "testKeyLogic"
     ["Mobile", "Leanback", "Leanback_lite"].each { mode ->
-        dependsOn "test${mode}Arm64_v8aVerificationUnitTest"
         ["Arm64_v8a", "Armeabi_v7a"].each { abi ->
             dependsOn "compile${mode}${abi}VerificationJavaWithJavac"
         }
@@ -514,9 +515,10 @@ dependencies {
     }
     implementation libs.gif
 
-    // Flavor-specific
     implementation libs.autosize
     implementation libs.biometric
+
+    // Flavor-specific
     leanbackImplementation libs.leanback
     leanback_liteImplementation libs.leanback
     mobileImplementation libs.zxing

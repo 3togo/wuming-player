@@ -2,20 +2,11 @@ package com.wuming.android.tv
 
 import com.wuming.android.tv.bean.Style
 import com.wuming.android.tv.setting.DisplaySettings
-import com.wuming.android.tv.utils.FontScale
 import com.wuming.android.tv.utils.LayoutConfig
 import com.wuming.android.tv.utils.ResUtil
 import kotlin.math.roundToInt
 
 class LeanbackProduct : ProductCore() {
-
-    init {
-        ProductCore.setInstance(this)
-    }
-
-    override fun deviceTypeImpl(): Int = 0
-    override fun nameTextSizeImpl(): Int = FontScale.vodNameTv()
-    override fun badgeTextSizeImpl(): Int = FontScale.vodBadgeTv()
 
     companion object {
         /*

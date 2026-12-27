@@ -1,28 +1,18 @@
 package com.wuming.android.tv
 
-/** Shared product queries, registered by the flavor-specific product implementation. */
+import com.wuming.android.tv.utils.FontScale
+
+/** Product identity must be available before any activity or grid is created. */
 abstract class ProductCore {
-    protected abstract fun deviceTypeImpl(): Int
-
-    protected abstract fun nameTextSizeImpl(): Int
-
-    protected abstract fun badgeTextSizeImpl(): Int
-
     companion object {
-        @Volatile private var instance: ProductCore? = null
+        @JvmStatic fun isTv(): Boolean = BuildConfig.FLAVOR_mode == "leanback" || BuildConfig.FLAVOR_mode == "leanback_lite"
 
-        @JvmStatic fun setInstance(instance: ProductCore?) {
-            this.instance = instance
-        }
+        @JvmStatic fun isMobile(): Boolean = !isTv()
 
-        @JvmStatic fun getDeviceType(): Int = instance?.deviceTypeImpl() ?: 1
+        @JvmStatic fun getDeviceType(): Int = if (isTv()) 0 else 1
 
-        @JvmStatic fun getNameTextSize(): Int = instance?.nameTextSizeImpl() ?: 24
+        @JvmStatic fun getNameTextSize(): Int = if (isTv()) FontScale.vodNameTv() else FontScale.vodName()
 
-        @JvmStatic fun getBadgeTextSize(): Int = instance?.badgeTextSizeImpl() ?: 16
-
-        @JvmStatic fun isTv(): Boolean = getDeviceType() == 0
-
-        @JvmStatic fun isMobile(): Boolean = getDeviceType() == 1
+        @JvmStatic fun getBadgeTextSize(): Int = if (isTv()) FontScale.vodBadgeTv() else FontScale.vodBadge()
     }
 }

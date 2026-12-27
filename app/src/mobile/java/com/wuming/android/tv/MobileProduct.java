@@ -4,7 +4,6 @@ import com.wuming.android.tv.setting.DisplaySettings;
 import android.content.Context;
 
 import com.wuming.android.tv.bean.Style;
-import com.wuming.android.tv.utils.FontScale;
 import com.wuming.android.tv.utils.GridSpecCalculator;
 import com.wuming.android.tv.utils.LayoutConfig;
 import com.wuming.android.tv.utils.ResUtil;
@@ -38,15 +37,6 @@ import com.wuming.android.tv.utils.ResUtil;
  *   margin    = gap / 2  (per-side margin; two adjacent items sum to the full gap)
  */
 public class MobileProduct extends ProductCore {
-
-    static {
-        ProductCore.setInstance(new MobileProduct());
-    }
-
-    /* (non-static implementation of shared queries) */
-    @Override protected int deviceTypeImpl() { return 1; }
-    @Override protected int nameTextSizeImpl() { return FontScale.vodName(); }
-    @Override protected int badgeTextSizeImpl() { return FontScale.vodBadge(); }
 
     /**
      * Gap is computed as a percentage of the current screen width so it scales proportionally

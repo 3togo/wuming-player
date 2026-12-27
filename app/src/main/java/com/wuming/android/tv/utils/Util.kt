@@ -16,7 +16,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.wuming.android.tv.App
-import com.wuming.android.tv.BuildConfig
+import com.wuming.android.tv.ProductCore
 import com.wuming.android.tv.R
 import com.wuming.android.tv.bean.BeanUtils
 import com.github.catvod.utils.Shell
@@ -169,10 +169,10 @@ object Util {
     }
 
     @JvmStatic
-    fun isLeanback(): Boolean = BuildConfig.FLAVOR_mode == "leanback" || BuildConfig.FLAVOR_mode == "leanback_lite"
+    fun isLeanback(): Boolean = ProductCore.isTv()
 
     @JvmStatic
-    fun isMobile(): Boolean = "mobile" == BuildConfig.FLAVOR_mode
+    fun isMobile(): Boolean = ProductCore.isMobile()
 
     @Suppress("DEPRECATION")
     @JvmStatic
