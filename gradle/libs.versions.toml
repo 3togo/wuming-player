@@ -1,6 +1,6 @@
 [versions]
 agp = "9.5.3"
-kotlin = "2.4.10"
+kotlin = "2.5.0"
 chaquopy = "17.0.0"
 gson = "2.15.0"
 glide = "5.0.10"
