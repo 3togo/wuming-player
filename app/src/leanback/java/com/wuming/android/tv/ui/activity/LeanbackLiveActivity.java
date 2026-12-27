@@ -101,7 +101,7 @@ public class LeanbackLiveActivity extends PlaybackActivity implements LeanbackGr
     private Group mGroup;
     private Runnable mSetActivatedRunnable;
     private Runnable mHideControlRunnable;
-    private Runnable mSetTrafficRunnable;
+    private Traffic mTraffic;
     private Runnable mHideInfoRunnable;
     private Runnable mHideUIRunnable;
     private View mFocus2;
@@ -172,7 +172,7 @@ public class LeanbackLiveActivity extends PlaybackActivity implements LeanbackGr
         mHides = new ArrayList<>();
         mSetActivatedRunnable = this::setActivated;
         mHideControlRunnable = this::hideControl;
-        mSetTrafficRunnable = this::setTraffic;
+        mTraffic = new Traffic(this, mBinding.progress, this::refreshProgress);
         mHideInfoRunnable = this::hideInfo;
         mHideUIRunnable = this::hideUI;
         setRecyclerView();
@@ -537,15 +537,15 @@ public class LeanbackLiveActivity extends PlaybackActivity implements LeanbackGr
 
     private void showProgress() {
         mBinding.progress.getRoot().setVisibility(View.VISIBLE);
-        App.post(mSetTrafficRunnable, 0);
+        mTraffic.show();
         hideCenter();
         hideError();
     }
 
     private void hideProgress() {
         mBinding.progress.getRoot().setVisibility(View.GONE);
-        App.removeCallbacks(mSetTrafficRunnable);
-        Traffic.reset();
+        mTraffic.hide();
+        updateVideoInfo();
     }
 
     private void showError(String text) {
@@ -593,52 +593,12 @@ public class LeanbackLiveActivity extends PlaybackActivity implements LeanbackGr
         App.removeCallbacks(mHideInfoRunnable);
     }
 
-    private void setTraffic() {
-        Traffic.setSpeed(mBinding.progress.traffic);
+    private void refreshProgress() {
         if (PlayerSettings.showVideoInfo() || PlayerSettings.showVideoClock()) updateVideoInfo();
-        App.post(mSetTrafficRunnable, 1000);
     }
 
     private void updateVideoInfo() {
-        PlayerManager player = player();
-        if (player == null) {
-            mBinding.videoInfo.setVisibility(View.GONE);
-            mBinding.videoClock.setVisibility(View.GONE);
-            return;
-        }
-        
-        // Show/hide video info based on mode
-        if (PlayerSettings.showVideoInfo()) {
-            StringBuilder info = new StringBuilder();
-            String sizeText = player.getSizeText();
-            if (!sizeText.isEmpty()) info.append(sizeText);
-            String codec = player.getCodecInfo();
-            if (!codec.isEmpty()) {
-                if (info.length() > 0) info.append(" | ");
-                info.append(codec);
-            }
-            String decode = player.getDecodeText();
-            if (!decode.isEmpty()) {
-                if (info.length() > 0) info.append(" | ");
-                info.append(decode);
-            }
-            CharSequence trafficText = mBinding.progress.traffic.getText();
-            if (trafficText != null && trafficText.length() > 0) {
-                if (info.length() > 0) info.append(" | ");
-                info.append(trafficText);
-            }
-            mBinding.videoInfo.setText(info.toString());
-            mBinding.videoInfo.setVisibility(View.VISIBLE);
-        } else {
-            mBinding.videoInfo.setVisibility(View.GONE);
-        }
-        
-        // Show/hide clock based on mode
-        if (PlayerSettings.showVideoClock()) {
-            mBinding.videoClock.setVisibility(View.VISIBLE);
-        } else {
-            mBinding.videoClock.setVisibility(View.GONE);
-        }
+        LivePlaybackResources.renderOverlay(mBinding, player());
     }
 
     private void onVideoInfo() {
@@ -1115,15 +1075,15 @@ public class LeanbackLiveActivity extends PlaybackActivity implements LeanbackGr
     protected void onStart() {
         super.onStart();
         com.wuming.android.tv.ui.PlaybackTextSize.apply(mBinding.videoInfo, mBinding.videoClock);
-        mPlaybackResources.clock().stop().start();
-        mPlaybackResources.videoClock().stop().start();
+        mPlaybackResources.clock().start();
+        mPlaybackResources.videoClock().start();
     }
 
     @Override
     protected void onStop() {
         super.onStop();
-        if (PlayerSettings.isBackgroundOff()) mPlaybackResources.clock().stop();
-        if (PlayerSettings.isBackgroundOff()) mPlaybackResources.videoClock().stop();
+        mPlaybackResources.clock().stop();
+        mPlaybackResources.videoClock().stop();
     }
 
     @Override
@@ -1152,7 +1112,7 @@ public class LeanbackLiveActivity extends PlaybackActivity implements LeanbackGr
             mViewModel = null;
         }
         Source.get().exit();
-        App.removeCallbacks(mSetActivatedRunnable, mHideControlRunnable, mSetTrafficRunnable, mHideInfoRunnable, mHideUIRunnable);
+        App.removeCallbacks(mSetActivatedRunnable, mHideControlRunnable, mHideInfoRunnable, mHideUIRunnable);
         super.onDestroy();
         mBinding = null;
         mKeyDown = null;
@@ -1169,7 +1129,6 @@ public class LeanbackLiveActivity extends PlaybackActivity implements LeanbackGr
         mOldView = null;
         mSetActivatedRunnable = null;
         mHideControlRunnable = null;
-        mSetTrafficRunnable = null;
         mHideInfoRunnable = null;
         mHideUIRunnable = null;
     }

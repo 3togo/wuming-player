@@ -65,7 +65,6 @@ import com.wuming.android.tv.utils.Bilibili;
 import com.wuming.android.tv.utils.ImgUtil;
 import com.wuming.android.tv.utils.Notify;
 import com.wuming.android.tv.utils.Task;
-import com.wuming.android.tv.utils.Traffic;
 import com.wuming.android.tv.utils.UiSafe;
 import com.wuming.android.tv.utils.Util;
 import com.github.bassaer.library.MDColor;
@@ -1032,12 +1031,6 @@ public abstract class BaseVideoActivity extends PlaybackActivity implements Cloc
         long castPosition = getIntent().getLongExtra("castPosition", C.TIME_UNSET);
         if (castPosition > 0L) p.seekTo(castPosition);
         getIntent().removeExtra("castPosition");
-    }
-
-    // Shared traffic
-
-    protected void setTraffic() {
-        Traffic.setSpeed(mBinding.progress.traffic);
     }
 
     // Shared ViewModel setup

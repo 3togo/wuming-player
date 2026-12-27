@@ -101,7 +101,7 @@ public class MobileLiveActivity extends PlaybackActivity implements CustomKeyDow
     private Channel mChannel;
     private Group mGroup;
     private Runnable mHideControlRunnable;
-    private Runnable mSetTrafficRunnable;
+    private Traffic mTraffic;
     private Runnable mHideInfoRunnable;
     private boolean rotate;
     private int count;
@@ -179,7 +179,7 @@ public class MobileLiveActivity extends PlaybackActivity implements CustomKeyDow
         mObserveUrl = this::start;
         mHides = new ArrayList<>();
         mHideControlRunnable = this::hideControl;
-        mSetTrafficRunnable = this::setTraffic;
+        mTraffic = new Traffic(this, mBinding.progress, this::refreshProgress);
         mHideInfoRunnable = this::hideInfo;
         mPiP = new PiP();
         setRecyclerView();
@@ -503,14 +503,14 @@ public class MobileLiveActivity extends PlaybackActivity implements CustomKeyDow
 
     private void showProgress() {
         mBinding.progress.getRoot().setVisibility(View.VISIBLE);
-        App.post(mSetTrafficRunnable, 0);
+        mTraffic.show();
         hideError();
     }
 
     private void hideProgress() {
         mBinding.progress.getRoot().setVisibility(View.GONE);
-        App.removeCallbacks(mSetTrafficRunnable);
-        Traffic.reset();
+        mTraffic.hide();
+        updateVideoInfo();
     }
 
     private void showError(String text) {
@@ -558,52 +558,12 @@ public class MobileLiveActivity extends PlaybackActivity implements CustomKeyDow
         App.removeCallbacks(mHideInfoRunnable);
     }
 
-    private void setTraffic() {
-        Traffic.setSpeed(mBinding.progress.traffic);
+    private void refreshProgress() {
         if (PlayerSettings.showVideoInfo() || PlayerSettings.showVideoClock()) updateVideoInfo();
-        App.post(mSetTrafficRunnable, 1000);
     }
 
     private void updateVideoInfo() {
-        PlayerManager player = player();
-        if (player == null) {
-            mBinding.videoInfo.setVisibility(View.GONE);
-            mBinding.videoClock.setVisibility(View.GONE);
-            return;
-        }
-        
-        // Show/hide video info based on mode
-        if (PlayerSettings.showVideoInfo()) {
-            StringBuilder info = new StringBuilder();
-            String sizeText = player.getSizeText();
-            if (!sizeText.isEmpty()) info.append(sizeText);
-            String codec = player.getCodecInfo();
-            if (!codec.isEmpty()) {
-                if (info.length() > 0) info.append(" | ");
-                info.append(codec);
-            }
-            String decode = player.getDecodeText();
-            if (!decode.isEmpty()) {
-                if (info.length() > 0) info.append(" | ");
-                info.append(decode);
-            }
-            CharSequence trafficText = mBinding.progress.traffic.getText();
-            if (trafficText != null && trafficText.length() > 0) {
-                if (info.length() > 0) info.append(" | ");
-                info.append(trafficText);
-            }
-            mBinding.videoInfo.setText(info.toString());
-            mBinding.videoInfo.setVisibility(View.VISIBLE);
-        } else {
-            mBinding.videoInfo.setVisibility(View.GONE);
-        }
-        
-        // Show/hide clock based on mode
-        if (PlayerSettings.showVideoClock()) {
-            mBinding.videoClock.setVisibility(View.VISIBLE);
-        } else {
-            mBinding.videoClock.setVisibility(View.GONE);
-        }
+        LivePlaybackResources.renderOverlay(mBinding, player());
     }
 
     private void setR1Callback() {
@@ -1165,7 +1125,7 @@ public class MobileLiveActivity extends PlaybackActivity implements CustomKeyDow
     @Override
     protected void onStart() {
         super.onStart();
-        mPlaybackResources.videoClock().stop().start();
+        mPlaybackResources.videoClock().start();
         setAudioOnly(false);
         setStop(false);
     }
@@ -1173,7 +1133,7 @@ public class MobileLiveActivity extends PlaybackActivity implements CustomKeyDow
     @Override
     protected void onStop() {
         super.onStop();
-        if (PlayerSettings.isBackgroundOff()) mPlaybackResources.videoClock().stop();
+        mPlaybackResources.videoClock().stop();
         if (!isAudioOnly()) setStop(true);
     }
 
@@ -1202,7 +1162,7 @@ public class MobileLiveActivity extends PlaybackActivity implements CustomKeyDow
             mViewModel = null;
         }
         Source.get().exit();
-        App.removeCallbacks(mHideControlRunnable, mSetTrafficRunnable, mHideInfoRunnable);
+        App.removeCallbacks(mHideControlRunnable, mHideInfoRunnable);
         mBinding = null;
         mKeyDown = null;
         mLiveController = null;
@@ -1216,7 +1176,6 @@ public class MobileLiveActivity extends PlaybackActivity implements CustomKeyDow
         mChannel = null;
         mGroup = null;
         mHideControlRunnable = null;
-        mSetTrafficRunnable = null;
         mHideInfoRunnable = null;
         mPiP = null;
         super.onDestroy();

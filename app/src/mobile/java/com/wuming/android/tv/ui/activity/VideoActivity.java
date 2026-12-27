@@ -96,9 +96,8 @@ public class VideoActivity extends BaseVideoActivity implements CustomKeyDown.Li
     private VideoController mVideoController;
     private CustomKeyDown mKeyDown;
     private boolean rotate;
-    private boolean uiStarted;
     private boolean mHideFullscreenOverlay;
-    private Runnable mSetTrafficRunnable;
+    private Traffic mTraffic;
     private Runnable mSetOrientRunnable;
     private CastController mCast;
     private DanmakuController mDanmaku;
@@ -236,7 +235,7 @@ public class VideoActivity extends BaseVideoActivity implements CustomKeyDown.Li
         mVideoClock = Clock.create(mBinding.videoClock).format("HH:mm");
         mHideControlRunnable = this::hideControl;
         mShowEmptyRunnable = this::showEmpty;
-        mSetTrafficRunnable = this::setTraffic;
+        mTraffic = new Traffic(this, mBinding.progress, this::refreshProgress);
         mSetOrientRunnable = this::setOrient;
         mCast = new CastController(this, mBinding);
         mCast.createStatus();
@@ -706,20 +705,19 @@ public class VideoActivity extends BaseVideoActivity implements CustomKeyDown.Li
     @Override
     protected void showProgress() {
         mBinding.progress.getRoot().setVisibility(View.VISIBLE);
+        mTraffic.show();
         mBufferingCountdown.start(SystemClock.elapsedRealtime());
         updateBufferingStatus();
         updateVideoInfo();
-        if (uiStarted) App.post(mSetTrafficRunnable, 0);
         hideError();
     }
 
     @Override
     protected void hideProgress() {
         mBinding.progress.getRoot().setVisibility(View.GONE);
+        mTraffic.hide();
         mBufferingStatus = "";
         mBufferingCountdown.reset();
-        App.removeCallbacks(mSetTrafficRunnable);
-        Traffic.reset();
         updateVideoInfo();
     }
 
@@ -782,13 +780,9 @@ public class VideoActivity extends BaseVideoActivity implements CustomKeyDown.Li
         getSupportFragmentManager().getFragments().stream().filter(fragment -> fragment instanceof BottomSheetDialogFragment).map(fragment -> (BottomSheetDialogFragment) fragment).forEach(BottomSheetDialogFragment::dismiss);
     }
 
-    @Override
-    protected void setTraffic() {
-        if (!uiStarted) return;
-        super.setTraffic();
+    private void refreshProgress() {
         updateBufferingStatus();
         if (PlayerSettings.showVideoInfo() || PlayerSettings.showVideoClock()) updateVideoInfo();
-        App.post(mSetTrafficRunnable, 1000);
     }
 
     private void updateBufferingStatus() {
@@ -1168,19 +1162,15 @@ public class VideoActivity extends BaseVideoActivity implements CustomKeyDown.Li
     @Override
     protected void onStart() {
         super.onStart();
-        uiStarted = true;
         ProjectionManager.get().addCastSessionListener(this);
         mClock.start();
         mVideoClock.start();
-        if (isVisible(mBinding.progress.getRoot())) App.post(mSetTrafficRunnable, 0);
         setAudioOnly(false);
         setStop(false);
     }
 
     @Override
     protected void onStop() {
-        uiStarted = false;
-        App.removeCallbacks(mSetTrafficRunnable);
         ProjectionManager.get().removeCastSessionListener(this);
         super.onStop();
         if (PlayerSettings.isBackgroundOff()) mClock.stop();
@@ -1204,7 +1194,7 @@ public class VideoActivity extends BaseVideoActivity implements CustomKeyDown.Li
     @Override
     protected void onDestroy() {
         Timer.get().reset();
-        App.removeCallbacks(mSetTrafficRunnable, mSetOrientRunnable);
+        App.removeCallbacks(mSetOrientRunnable);
         if (mAnimator != null) {
             mAnimator.removeAllUpdateListeners();
             mAnimator.cancel();
@@ -1214,7 +1204,6 @@ public class VideoActivity extends BaseVideoActivity implements CustomKeyDown.Li
         mVideoController = null;
         mCast.release();
         mPiP = null;
-        mSetTrafficRunnable = null;
         mSetOrientRunnable = null;
         super.onDestroy();
     }

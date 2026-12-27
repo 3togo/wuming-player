@@ -1,57 +1,84 @@
 package com.wuming.android.tv.utils
 
 import android.net.TrafficStats
+import android.os.Process
+import android.os.SystemClock
 import android.view.View
-import android.widget.TextView
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
 import com.wuming.android.tv.App
+import com.wuming.android.tv.databinding.ViewProgressBinding
+import com.wuming.tv.core.playback.ReceiveRate
+import java.util.Locale
 
-open class Traffic {
-    companion object {
-        private val UID = App.get().applicationInfo.uid
-        private const val UNIT_KB = " KB/s"
-        private const val UNIT_MB = " MB/s"
+/** Main-thread polling belongs to a single visible buffering indicator. */
+class Traffic internal constructor(
+    private val lifecycle: Lifecycle,
+    private val render: (ReceiveRate) -> Unit,
+    private val clear: () -> Unit,
+    private val post: (Runnable, Long) -> Unit,
+    private val remove: (Runnable) -> Unit,
+) : DefaultLifecycleObserver, Runnable {
+    private var buffering = false
+    private var rate: ReceiveRate? = null
 
-        @Volatile private var lastTotalRxBytes = 0L
+    init {
+        lifecycle.addObserver(this)
+    }
 
-        @Volatile private var lastTimeStamp = 0L
-
-        @Volatile private var initialized = false
-
-        @JvmStatic fun setSpeed(view: TextView) {
-            if (TrafficStats.getUidRxBytes(UID) == TrafficStats.UNSUPPORTED.toLong()) return
-            view.visibility = View.VISIBLE
-            view.text = getSpeed()
-        }
-
-        @JvmStatic @Synchronized
-        private fun getSpeed(): String {
-            val nowTimeStamp = System.currentTimeMillis()
-            val nowTotalRxBytes = TrafficStats.getUidRxBytes(UID) / 1024
-            val result: String
-            if (!initialized) {
-                result = String.format(java.util.Locale.getDefault(), "%5d", 0) + UNIT_KB
-                initialized = true
-            } else {
-                val diff = maxOf(nowTotalRxBytes - lastTotalRxBytes, 0)
-                val speed = diff * 1000 / maxOf(nowTimeStamp - lastTimeStamp, 1)
-                result =
-                    if (speed <
-                        1000
-                    ) {
-                        String.format(java.util.Locale.getDefault(), "%5d", speed) + UNIT_KB
-                    } else {
-                        String.format(java.util.Locale.getDefault(), "%5.1f", speed / 1024f) + UNIT_MB
-                    }
+    constructor(owner: LifecycleOwner, progress: ViewProgressBinding, refresh: Runnable?) : this(
+        owner.lifecycle,
+        { rate ->
+            val bytes = TrafficStats.getUidRxBytes(Process.myUid())
+            if (bytes != TrafficStats.UNSUPPORTED.toLong()) {
+                progress.traffic.text = rate.sample(bytes, SystemClock.elapsedRealtime(), Locale.getDefault())
+                progress.traffic.visibility = View.VISIBLE
             }
-            lastTimeStamp = nowTimeStamp
-            lastTotalRxBytes = nowTotalRxBytes
-            return result
-        }
+            refresh?.run()
+        },
+        {
+            progress.traffic.text = ""
+            progress.traffic.visibility = View.GONE
+        },
+        { task, delay -> App.post(task, delay) },
+        { App.removeCallbacks(it) },
+    )
 
-        @JvmStatic fun reset() {
-            lastTotalRxBytes = 0
-            lastTimeStamp = 0
-            initialized = false
-        }
+    fun show() {
+        buffering = true
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) start()
+    }
+
+    fun hide() {
+        buffering = false
+        stop()
+    }
+
+    override fun onStart(owner: LifecycleOwner) {
+        if (buffering) start()
+    }
+
+    override fun onStop(owner: LifecycleOwner) = stop()
+
+    override fun onDestroy(owner: LifecycleOwner) = hide()
+
+    private fun start() {
+        if (rate != null) return
+        rate = ReceiveRate()
+        post(this, 0)
+    }
+
+    private fun stop() {
+        if (rate == null) return
+        rate = null
+        remove(this)
+        clear()
+    }
+
+    override fun run() {
+        val current = rate ?: return
+        render(current)
+        if (rate === current) post(this, 1000)
     }
 }

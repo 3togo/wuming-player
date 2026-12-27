@@ -99,7 +99,7 @@ public class VideoActivity extends BaseVideoActivity implements CustomKeyDownVod
     private SpeedScaleController mSpeedScale;
     private CastController mCast;
     private Runnable mUpdateFocusRunnable;
-    private Runnable mSetTrafficRunnable;
+    private Traffic mTraffic;
     private View mFocus1;
     private android.graphics.drawable.Drawable mPreviewBorder;
     private View mFocus2;
@@ -220,7 +220,7 @@ public class VideoActivity extends BaseVideoActivity implements CustomKeyDownVod
         mBroken = new LinkedHashSet<>();
         mHideControlRunnable = this::hideControl;
         mUpdateFocusRunnable = this::updateFocus;
-        mSetTrafficRunnable = this::setTraffic;
+        mTraffic = new Traffic(this, mBinding.progress, this::refreshProgress);
         mShowEmptyRunnable = this::showEmpty;
         setRecyclerView();
         setVideoView();
@@ -723,7 +723,7 @@ public class VideoActivity extends BaseVideoActivity implements CustomKeyDownVod
     @Override
     protected void showProgress() {
         mBinding.progress.getRoot().setVisibility(View.VISIBLE);
-        App.post(mSetTrafficRunnable, 0);
+        mTraffic.show();
         hideCenter();
         hideError();
     }
@@ -731,6 +731,8 @@ public class VideoActivity extends BaseVideoActivity implements CustomKeyDownVod
     @Override
     protected void hideProgress() {
         mBinding.progress.getRoot().setVisibility(View.GONE);
+        mTraffic.hide();
+        updateVideoInfo();
     }
 
     @Override
@@ -783,11 +785,8 @@ public class VideoActivity extends BaseVideoActivity implements CustomKeyDownVod
         hideInfo();
     }
 
-    @Override
-    protected void setTraffic() {
-        super.setTraffic();
+    private void refreshProgress() {
         if (PlayerSettings.showVideoInfo() || PlayerSettings.showVideoClock()) updateVideoInfo();
-        App.post(mSetTrafficRunnable, 1000);
     }
 
 
@@ -1068,15 +1067,15 @@ public class VideoActivity extends BaseVideoActivity implements CustomKeyDownVod
     protected void onStart() {
         super.onStart();
         com.wuming.android.tv.ui.PlaybackTextSize.apply(mBinding.videoInfo, mBinding.videoClock);
-        mClock.stop().start();
-        mVideoClock.stop().start();
+        mClock.start();
+        mVideoClock.start();
     }
 
     @Override
     protected void onStop() {
         super.onStop();
         if (PlayerSettings.isBackgroundOff()) mClock.stop();
-        if (PlayerSettings.isBackgroundOff()) mVideoClock.stop();
+        mVideoClock.stop();
     }
 
     @Override
@@ -1097,8 +1096,7 @@ public class VideoActivity extends BaseVideoActivity implements CustomKeyDownVod
     @Override
     protected void onDestroy() {
         Timer.get().reset();
-        App.removeCallbacks(mUpdateFocusRunnable, mSetTrafficRunnable);
-        Traffic.reset();
+        App.removeCallbacks(mUpdateFocusRunnable);
         if (mKeyDown != null) mKeyDown.release();
         mKeyDown = null;
         mArrayAdapter = null;
@@ -1106,7 +1104,6 @@ public class VideoActivity extends BaseVideoActivity implements CustomKeyDownVod
         mFocus1 = null;
         mFocus2 = null;
         mUpdateFocusRunnable = null;
-        mSetTrafficRunnable = null;
         super.onDestroy();
     }
 }

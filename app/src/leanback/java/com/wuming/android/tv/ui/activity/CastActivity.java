@@ -57,7 +57,7 @@ public class CastActivity extends PlaybackActivity implements CustomKeyDownVod.L
     private String mPlaybackKey;
     private CastAction mAction;
     private Runnable mR1;
-    private Runnable mR2;
+    private Traffic mTraffic;
     private Clock mClock;
     private long position;
     private int scale;
@@ -122,7 +122,7 @@ public class CastActivity extends PlaybackActivity implements CustomKeyDownVod.L
         mKeyDown = CustomKeyDownVod.create(this);
         mKeyDown.setFull(true);
         mR1 = this::hideControl;
-        mR2 = this::setTraffic;
+        mTraffic = new Traffic(this, mBinding.progress, null);
         setVideoView();
     }
 
@@ -249,15 +249,14 @@ public class CastActivity extends PlaybackActivity implements CustomKeyDownVod.L
 
     private void showProgress() {
         mBinding.progress.getRoot().setVisibility(View.VISIBLE);
-        App.post(mR2, 0);
+        mTraffic.show();
         hideCenter();
         hideError();
     }
 
     private void hideProgress() {
         mBinding.progress.getRoot().setVisibility(View.GONE);
-        App.removeCallbacks(mR2);
-        Traffic.reset();
+        mTraffic.hide();
     }
 
     private void showError(String text) {
@@ -297,11 +296,6 @@ public class CastActivity extends PlaybackActivity implements CustomKeyDownVod.L
     private void hideCenter() {
         mBinding.widget.overlayAction.setImageResource(R.drawable.ic_widget_play);
         hideInfo();
-    }
-
-    private void setTraffic() {
-        Traffic.setSpeed(mBinding.progress.traffic);
-        App.post(mR2, 1000);
     }
 
     private void setR1Callback() {
@@ -545,13 +539,13 @@ public class CastActivity extends PlaybackActivity implements CustomKeyDownVod.L
     @Override
     protected void onStart() {
         super.onStart();
-        mClock.stop().start();
+        mClock.start();
     }
 
     @Override
     protected void onStop() {
         super.onStop();
-        if (PlayerSettings.isBackgroundOff()) mClock.stop();
+        mClock.stop();
     }
 
     @Override
@@ -580,7 +574,7 @@ public class CastActivity extends PlaybackActivity implements CustomKeyDownVod.L
     protected void onDestroy() {
         if (mClock != null) mClock.release();
         releaseRenderer();
-        App.removeCallbacks(mR1, mR2);
+        App.removeCallbacks(mR1);
         // Keep the binding alive until super returns: PlaybackActivity.onDestroy()
         // calls releaseController() -> getSeekView(), which dereferences mBinding.
         // Clearing it first crashed when leaving the cast screen. The close path is
@@ -591,6 +585,5 @@ public class CastActivity extends PlaybackActivity implements CustomKeyDownVod.L
         if (mKeyDown != null) mKeyDown.release();
         mKeyDown = null;
         mR1 = null;
-        mR2 = null;
     }
 }
