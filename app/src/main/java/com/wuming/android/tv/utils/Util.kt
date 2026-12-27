@@ -169,7 +169,7 @@ object Util {
     }
 
     @JvmStatic
-    fun isLeanback(): Boolean = "leanback" == BuildConfig.FLAVOR_mode
+    fun isLeanback(): Boolean = BuildConfig.FLAVOR_mode == "leanback" || BuildConfig.FLAVOR_mode == "leanback_lite"
 
     @JvmStatic
     fun isMobile(): Boolean = "mobile" == BuildConfig.FLAVOR_mode

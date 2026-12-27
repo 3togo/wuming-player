@@ -129,8 +129,12 @@ android {
             kotlin.srcDirs += 'src/leanback/java'
             res.srcDirs += 'src/leanback/res'
         }
-        androidTestLeanback.java.srcDirs += 'src/leanbackAndroidTest/java'
-        androidTestLeanback.kotlin.srcDirs += 'src/leanbackAndroidTest/java'
+        testLeanback_lite.java.srcDirs += 'src/testLeanback/java'
+        testLeanback_lite.kotlin.srcDirs += 'src/testLeanback/java'
+        [androidTestLeanback, androidTestLeanback_lite].each { tvTests ->
+            tvTests.java.srcDirs += 'src/leanbackAndroidTest/java'
+            tvTests.kotlin.srcDirs += 'src/leanbackAndroidTest/java'
+        }
         androidTestMobile.java.srcDirs += 'src/mobileAndroidTest/java'
         androidTest.assets.srcDirs += files("$projectDir/schemas")
     }
@@ -228,8 +232,8 @@ androidComponents {
 
 tasks.register("testKeyLogic") {
     group = "verification"
-    description = "Runs the fast JVM regression suite for mobile and leanback shared logic."
-    dependsOn "testMobileArm64_v8aVerificationUnitTest", "testLeanbackArm64_v8aVerificationUnitTest"
+    description = "Runs the fast JVM regression suite for mobile and both TV modes."
+    dependsOn "testMobileArm64_v8aVerificationUnitTest", "testLeanbackArm64_v8aVerificationUnitTest", "testLeanback_liteArm64_v8aVerificationUnitTest"
 }
 
 tasks.register("verifyAndroidMemory") {
@@ -511,14 +515,10 @@ dependencies {
     implementation libs.gif
 
     // Flavor-specific
+    implementation libs.autosize
+    implementation libs.biometric
     leanbackImplementation libs.leanback
-    leanbackImplementation libs.autosize
-    leanbackImplementation libs.biometric
     leanback_liteImplementation libs.leanback
-    leanback_liteImplementation libs.autosize
-    leanback_liteImplementation libs.biometric
-    mobileImplementation libs.biometric
-    mobileImplementation libs.autosize
     mobileImplementation libs.zxing
     testImplementation libs.junit
     testImplementation testFixtures(project(':libraries:playback-core'))
