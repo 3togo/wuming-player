@@ -12,7 +12,7 @@ import com.wuming.android.tv.databinding.ViewProgressBinding
 import com.wuming.tv.core.playback.ReceiveRate
 import java.util.Locale
 
-/** Main-thread polling belongs to a single visible buffering indicator. */
+/** The buffering indicator and TV information row share one receive-rate sample per second. */
 class Traffic internal constructor(
     private val lifecycle: Lifecycle,
     private val render: (ReceiveRate) -> Unit,
@@ -21,6 +21,7 @@ class Traffic internal constructor(
     private val remove: (Runnable) -> Unit,
 ) : DefaultLifecycleObserver, Runnable {
     private var buffering = false
+    private var overlayVisible = false
     private var rate: ReceiveRate? = null
 
     init {
@@ -47,21 +48,32 @@ class Traffic internal constructor(
 
     fun show() {
         buffering = true
-        if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) start()
+        updatePolling()
     }
 
     fun hide() {
         buffering = false
-        stop()
+        updatePolling()
     }
 
-    override fun onStart(owner: LifecycleOwner) {
-        if (buffering) start()
+    fun setOverlayVisible(visible: Boolean) {
+        overlayVisible = visible
+        updatePolling()
     }
+
+    private fun updatePolling() {
+        if ((buffering || overlayVisible) && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+            start()
+        } else {
+            stop()
+        }
+    }
+
+    override fun onStart(owner: LifecycleOwner) = updatePolling()
 
     override fun onStop(owner: LifecycleOwner) = stop()
 
-    override fun onDestroy(owner: LifecycleOwner) = hide()
+    override fun onDestroy(owner: LifecycleOwner) = stop()
 
     private fun start() {
         if (rate != null) return

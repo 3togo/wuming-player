@@ -18,7 +18,7 @@ class TrafficTest : LifecycleOwner {
         { task -> queue.removeAll { it.first === task } },
     )
 
-    @Test fun onlyVisibleBufferingPollsAndRestartUsesFreshBaseline() {
+    @Test fun bufferingAlonePollsOnlyWhileVisibleAndRestartUsesFreshBaseline() {
         lifecycle.currentState = Lifecycle.State.CREATED
         traffic.show()
         assertTrue(queue.isEmpty())
@@ -37,6 +37,41 @@ class TrafficTest : LifecycleOwner {
         assertTrue(queue.isEmpty())
         lifecycle.currentState = Lifecycle.State.CREATED
         lifecycle.currentState = Lifecycle.State.STARTED
+        assertTrue(queue.isEmpty())
+        assertEquals(2, clears)
+    }
+
+    @Test fun overlayKeepsSamplingAfterBufferingAndSharesOneTimer() {
+        lifecycle.currentState = Lifecycle.State.STARTED
+        traffic.show()
+        queue.removeAt(0).first.run()
+        traffic.setOverlayVisible(true)
+        traffic.hide()
+        traffic.setOverlayVisible(true)
+        assertEquals(1000L, queue.single().second)
+        queue.removeAt(0).first.run()
+        assertSame(samples.first(), samples.last())
+        assertEquals(0, clears)
+        traffic.show()
+        traffic.setOverlayVisible(false)
+        assertEquals(1000L, queue.single().second)
+        traffic.hide()
+        assertTrue(queue.isEmpty())
+        assertEquals(1, clears)
+    }
+
+    @Test fun overlayAloneRestartsWithFreshCountersAndStopsWhenHidden() {
+        lifecycle.currentState = Lifecycle.State.CREATED
+        traffic.setOverlayVisible(true)
+        assertTrue(queue.isEmpty())
+        lifecycle.currentState = Lifecycle.State.STARTED
+        queue.removeAt(0).first.run()
+        lifecycle.currentState = Lifecycle.State.CREATED
+        assertTrue(queue.isEmpty())
+        lifecycle.currentState = Lifecycle.State.STARTED
+        queue.removeAt(0).first.run()
+        assertNotSame(samples.first(), samples.last())
+        traffic.setOverlayVisible(false)
         assertTrue(queue.isEmpty())
         assertEquals(2, clears)
     }

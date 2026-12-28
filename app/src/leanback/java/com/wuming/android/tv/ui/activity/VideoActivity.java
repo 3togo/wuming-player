@@ -978,6 +978,7 @@ public class VideoActivity extends BaseVideoActivity implements CustomKeyDownVod
             mBinding.videoInfo.setVisibility(View.GONE);
             mBinding.videoClock.setVisibility(View.GONE);
         }
+        mTraffic.setOverlayVisible(isVisible(mBinding.videoInfo));
     }
 
     @Override

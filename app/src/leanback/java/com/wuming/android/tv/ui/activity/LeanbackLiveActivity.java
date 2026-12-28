@@ -563,8 +563,7 @@ public class LeanbackLiveActivity extends PlaybackActivity implements LeanbackGr
     private void showControl(View view) {
         mBinding.control.getRoot().setVisibility(View.VISIBLE);
         mBinding.widget.top.setVisibility(View.VISIBLE);
-        mBinding.videoInfo.setVisibility(View.GONE);
-        mBinding.videoClock.setVisibility(View.GONE);
+        updateVideoInfo();
         postUi(view::requestFocus, 25);
         setR1Callback();
         hideInfo();
@@ -573,8 +572,7 @@ public class LeanbackLiveActivity extends PlaybackActivity implements LeanbackGr
     private void hideControl() {
         mBinding.control.getRoot().setVisibility(View.GONE);
         mBinding.widget.top.setVisibility(View.GONE);
-        if (PlayerSettings.showVideoInfo()) mBinding.videoInfo.setVisibility(View.VISIBLE);
-        if (PlayerSettings.showVideoClock()) mBinding.videoClock.setVisibility(View.VISIBLE);
+        updateVideoInfo();
         App.removeCallbacks(mHideControlRunnable);
     }
 
@@ -599,7 +597,9 @@ public class LeanbackLiveActivity extends PlaybackActivity implements LeanbackGr
     }
 
     private void updateVideoInfo() {
-        LivePlaybackResources.renderOverlay(mBinding, player());
+        // The live controls own the top row until dismissed, even during a buffering tick.
+        LivePlaybackResources.renderOverlay(mBinding, isVisible(mBinding.control.getRoot()) ? null : player());
+        mTraffic.setOverlayVisible(isVisible(mBinding.videoInfo));
     }
 
     private void onVideoInfo() {
