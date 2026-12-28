@@ -206,6 +206,7 @@ public class VideoActivity extends BaseVideoActivity implements CustomKeyDownVod
     @Override
     protected void initView(Bundle savedInstanceState) {
         super.initView(savedInstanceState);
+        com.wuming.android.tv.ui.PlaybackTextSize.watchDisplay(mBinding.videoInfo, mBinding.videoClock);
         mFrameParams = mBinding.video.getLayoutParams();
 
         mClock = Clock.create(mBinding.widget.clock);

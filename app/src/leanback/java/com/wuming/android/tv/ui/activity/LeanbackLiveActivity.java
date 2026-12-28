@@ -163,6 +163,7 @@ public class LeanbackLiveActivity extends PlaybackActivity implements LeanbackGr
     @Override
     protected void initView(Bundle savedInstanceState) {
         super.initView(savedInstanceState);
+        com.wuming.android.tv.ui.PlaybackTextSize.watchDisplay(mBinding.videoInfo, mBinding.videoClock);
 
         mLiveController = new LiveController(this);
         mPlaybackResources = new LivePlaybackResources(this, mBinding.widget.clock, mBinding.videoClock);
