@@ -12,6 +12,8 @@ object PlaybackTextSize {
     @JvmStatic fun percent(): Int = Prefers.getInt(KEY, 100).coerceIn(40, 160)
     @JvmStatic fun save(percent: Int) = Prefers.put(KEY, percent.coerceIn(40, 160))
 
+    // Regression warning: use the full screen height even for letterboxed video. This is the
+    // final pixel size. Stacking the old caption reductions made 1080p text only 8 px tall.
     internal fun pixels(height: Int, percent: Int): Float = height * (24f / 1080f) * percent / 100f
 
     @JvmStatic fun apply(info: TextView, clock: TextView) {

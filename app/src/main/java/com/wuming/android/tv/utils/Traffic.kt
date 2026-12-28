@@ -52,6 +52,8 @@ class Traffic internal constructor(
     }
 
     fun hide() {
+        // Regression warning: only the spinner is hiding. Calling stop() here cleared the
+        // TV status bar's download rate as soon as playback began. Keep its sample history.
         buffering = false
         updatePolling()
     }
