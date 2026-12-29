@@ -757,6 +757,25 @@
       "publisherPomSha256": "2d65c8d0b36d4b4faadc44aff9bade23d871d7159eedf2b3f02d802b34b77a57"
     },
     {
+      "coordinate": "androidx.collection:collection:1.6.0",
+      "scopes": [
+        ":app:leanbackArm64_v8aReleaseRuntimeClasspath",
+        ":app:leanbackArmeabi_v7aReleaseRuntimeClasspath",
+        ":app:mobileArm64_v8aReleaseRuntimeClasspath"
+      ],
+      "publisherLicenses": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt",
+          "distribution": "repo"
+        }
+      ],
+      "selectedLicense": "Apache-2.0",
+      "cachedArtifactVariants": [],
+      "notices": [],
+      "publisherPomSha256": "0e12fc515b33ede942f2e0881960a9d36fd4392ad3e5a8b82118e54306713234"
+    },
+    {
       "coordinate": "androidx.concurrent:concurrent-futures:1.0.0",
       "scopes": [
         ":guarded-spider-helper:debugRuntimeClasspath",
@@ -4115,6 +4134,25 @@
       "publisherPomSha256": "f34bec4eb58871d31002901377108aaa1ebfe77fa6d882b8b86200b158e26ea1"
     },
     {
+      "coordinate": "androidx.tracing:tracing:2.0.0",
+      "scopes": [
+        ":app:leanbackArm64_v8aReleaseRuntimeClasspath",
+        ":app:leanbackArmeabi_v7aReleaseRuntimeClasspath",
+        ":app:mobileArm64_v8aReleaseRuntimeClasspath"
+      ],
+      "publisherLicenses": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt",
+          "distribution": "repo"
+        }
+      ],
+      "selectedLicense": "Apache-2.0",
+      "cachedArtifactVariants": [],
+      "notices": [],
+      "publisherPomSha256": "94589006088a43c6f28d6f1057ff4084b23c1bcd73e7bcdfd9d471cc3e1427a7"
+    },
+    {
       "coordinate": "androidx.transition:transition:1.4.1",
       "scopes": [
         ":guarded-spider-helper:debugRuntimeClasspath",
@@ -6714,6 +6752,23 @@
       "publisherPomSha256": "006e9d6e7b2afa77cae70e16d80935c9e6aabf5aff594382957ae0715f2d3687"
     },
     {
+      "coordinate": "org.jetbrains.kotlin:kotlin-stdlib-common:2.5.0",
+      "scopes": [
+        ":guarded-spider-helper:debugRuntimeClasspath",
+        ":guarded-spider-helper:releaseRuntimeClasspath"
+      ],
+      "publisherLicenses": [
+        {
+          "name": "Apache-2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "selectedLicense": "Apache-2.0",
+      "cachedArtifactVariants": [],
+      "notices": [],
+      "publisherPomSha256": "5c115eace44cb28b2299a5391c880563ceedf0a24f40a7513083bda00771eba9"
+    },
+    {
       "coordinate": "org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.0",
       "scopes": [
         ":guarded-spider-helper:debugRuntimeClasspath",
@@ -6854,6 +6909,35 @@
       ],
       "notices": [],
       "publisherPomSha256": "bd69b382dba8e2b7ae3846375eb2f1389017eb908987277051ae4e3acec8c938"
+    },
+    {
+      "coordinate": "org.jetbrains.kotlin:kotlin-stdlib:2.5.0",
+      "scopes": [
+        ":app:leanbackArm64_v8aReleaseRuntimeClasspath",
+        ":app:leanbackArmeabi_v7aReleaseRuntimeClasspath",
+        ":app:mobileArm64_v8aReleaseRuntimeClasspath",
+        ":desktop:runtimeClasspath",
+        ":guarded-catvod-host:runtimeClasspath",
+        ":guarded-spider-helper:debugRuntimeClasspath",
+        ":guarded-spider-helper:releaseRuntimeClasspath",
+        ":guarded-webview-helper:debugRuntimeClasspath",
+        ":guarded-webview-helper:releaseRuntimeClasspath"
+      ],
+      "publisherLicenses": [
+        {
+          "name": "Apache-2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ],
+      "selectedLicense": "Apache-2.0",
+      "cachedArtifactVariants": [
+        {
+          "file": "kotlin-stdlib-2.5.0.jar",
+          "sha256": "6163cdd7e635d01bf9f0329f9b4e7f67bb46454497c235e82d129fee470183a7"
+        }
+      ],
+      "notices": [],
+      "publisherPomSha256": "973b92508b62cc1571f5aad582a8e1c0702b7fc327ff06c40ba488e0272cb292"
     },
     {
       "coordinate": "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.6.1",

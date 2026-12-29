@@ -1149,7 +1149,7 @@
     },
     {
       "path": "build.gradle",
-      "sha256": "e08566a3ea21a28d28dfe4481dab1b971d96362d28c8188917b39fb7b499020f"
+      "sha256": "831c0d802649ecc6bd7d8b5b13054f860e00352b2a3db92f6a1c9be99b742283"
     },
     {
       "path": "catvod/build.gradle",
@@ -1165,7 +1165,7 @@
     },
     {
       "path": "docs/public-maven-inventory.json",
-      "sha256": "56a7da82c1b152a91711f0826710d462ef631796f76614af5ebd07cc659704ad"
+      "sha256": "5c8d12cdfc06eca3f4275c8d95736dc64956eb14f4ecb58c930185a8f596cc1e"
     },
     {
       "path": "docs/public-native-dependency-inventory.json",
@@ -1185,7 +1185,7 @@
     },
     {
       "path": "gradle/libs.versions.toml",
-      "sha256": "1872f61865ecb970d8267ce349749d3640ef5c3a4d10830aa79b4b396667dbd4"
+      "sha256": "34e0694aa179281f8f88f72b1a8823e8b5a0433e74cd42e5d0cd9288aa6b4a6e"
     },
     {
       "path": "gradle/public-provenance.gradle",
@@ -3238,6 +3238,22 @@
     {
       "path": "third_party/package-assets/third-party/maven/org.jetbrains.kotlin__kotlin-stdlib__2.4.20/publisher.pom",
       "sha256": "bd69b382dba8e2b7ae3846375eb2f1389017eb908987277051ae4e3acec8c938"
+    },
+    {
+      "path": "third_party/package-assets/third-party/maven/androidx.collection__collection__1.6.0/publisher.pom",
+      "sha256": "0e12fc515b33ede942f2e0881960a9d36fd4392ad3e5a8b82118e54306713234"
+    },
+    {
+      "path": "third_party/package-assets/third-party/maven/androidx.tracing__tracing__2.0.0/publisher.pom",
+      "sha256": "94589006088a43c6f28d6f1057ff4084b23c1bcd73e7bcdfd9d471cc3e1427a7"
+    },
+    {
+      "path": "third_party/package-assets/third-party/maven/org.jetbrains.kotlin__kotlin-stdlib-common__2.5.0/publisher.pom",
+      "sha256": "5c115eace44cb28b2299a5391c880563ceedf0a24f40a7513083bda00771eba9"
+    },
+    {
+      "path": "third_party/package-assets/third-party/maven/org.jetbrains.kotlin__kotlin-stdlib__2.5.0/publisher.pom",
+      "sha256": "973b92508b62cc1571f5aad582a8e1c0702b7fc327ff06c40ba488e0272cb292"
     }
   ]
 }
