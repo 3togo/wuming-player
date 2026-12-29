@@ -381,3 +381,33 @@ measured and depends on available upload bandwidth.
 Recovery exports embed the current updates.json public certificate pin in their installer.
 Set absolute WUMING_CONFIG_FILE when restoring into a separate private location.
 The unrendered installer template in scripts is not a standalone recovery package.
+
+## Incremental player updates
+
+Keep the full signed APK and its mirrors available. Generate a patch from the
+exact published APK for the same application ID, ABI, mode and channel.
+
+```sh
+python3 scripts/build/apk-delta.py previous.apk next.apk player.wmd
+```
+
+Publish the resulting file alongside the full APK. Verify the public download,
+then put the printed JSON object in the matching artifact's optional `delta`
+field with its own trusted `url` and optional `mirrors`. Set the artifact's
+`size` to the full APK length in bytes. Omit the delta if generation fails.
+Older players ignore this field. Each patch serves one exact base SHA-256.
+
+Format 1 is a gzip stream starting with WMD1. Each record contains two signed
+big-endian 32-bit integers, a base offset and a positive byte count. Offset
+-1 introduces literal bytes. Other records copy a range from the installed APK.
+Reconstruction preserves the signed ZIP bytes, including alignment and signing
+blocks. The player bounds transfers, records and output, verifies the patch and
+applies the same full APK integrity, package, version and signer checks before
+installation. A missing or invalid patch, wrong base or transfer failure uses
+the normal full APK mirrors. Cancellation stops both paths.
+
+For the opt-in Android test, stage a one-artifact feed, signed newer APK and
+matching patch in the testing player's cache as mirror-test-feed.json,
+mirror-test-fixture.apk and mirror-test.wmd. Run
+`UpdateMirrorsInstrumentedTest#incrementalAndFullFallback`. It intercepts HTTP
+locally and verifies request order and output bytes without launching an installer.

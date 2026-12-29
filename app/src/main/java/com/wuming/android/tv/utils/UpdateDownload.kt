@@ -1,6 +1,9 @@
 package com.wuming.android.tv.utils
 
 import com.wuming.android.tv.App
+import com.wuming.tv.core.design.update.ApkDelta
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import com.wuming.tv.core.design.update.UpdateArtifact
 import okhttp3.Call
 import java.io.File
@@ -13,6 +16,7 @@ class UpdateDownload @JvmOverloads constructor(
     private val calls: Call.Factory = UpdateClient.apkHttp,
 ) {
     private val pending = ArrayDeque<String>()
+    private var patchCall: Call? = null
     private var current: Download? = null
     private var callback: Download.Callback? = null
     private var generation = 0
@@ -23,7 +27,53 @@ class UpdateDownload @JvmOverloads constructor(
         cancel()
         callback = target
         pending.addAll(artifact.urls)
-        attempt("No update download mirrors")
+        val delta = artifact.delta
+        if (delta == null) {
+            attempt("No update download mirrors")
+            return
+        }
+        val run = ++generation
+        target.progress(0)
+        if (run == generation) Task.largeExecutor().execute { incremental(run, delta) }
+    }
+
+    @Synchronized private fun active(run: Int) = run == generation && callback != null
+
+    private fun incremental(run: Int, delta: ApkDelta) {
+        try {
+            val base = File(App.get().applicationInfo.sourceDir)
+            val url = delta.urls.first()
+            AppLog.i("UpdateDownload", "Trying incremental update to ${artifact.code}")
+            delta.prepare(base, requireNotNull(file.absoluteFile.parentFile), calls, { active(run) }, { call ->
+                synchronized(this) {
+                    check(active(run))
+                    patchCall = call
+                }
+            }, { value -> App.post { deliverProgress(run, value) } }) { output ->
+                UpdateApkVerifier.verify(output, artifact)
+                synchronized(this) {
+                    check(active(run))
+                    Files.move(output.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+                }
+            }
+            App.post {
+                if (active(run)) {
+                    AppLog.i("UpdateDownload", "Verified incremental APK, version=${artifact.code}")
+                    deliverProgress(run, 100)
+                    completed(run, url, file)
+                }
+            }
+        } catch (error: Exception) {
+            App.post {
+                synchronized(this) {
+                    if (active(run)) {
+                        AppLog.w("UpdateDownload", "Incremental update unavailable (${error.javaClass.simpleName}), trying full APK")
+                        patchCall = null
+                        attempt("No update download mirrors")
+                    }
+                }
+            }
+        }
     }
 
     @Synchronized fun cancel() {
@@ -31,6 +81,8 @@ class UpdateDownload @JvmOverloads constructor(
         callback = null
         pending.clear()
         stopSpeedCheck()
+        patchCall?.cancel()
+        patchCall = null
         current?.cancel()
         current = null
     }
@@ -114,6 +166,7 @@ class UpdateDownload @JvmOverloads constructor(
     @Synchronized private fun completed(run: Int, url: String, result: File) {
         if (run != generation || callback == null) return
         val target = callback
+        patchCall = null
         callback = null
         current = null
         stopSpeedCheck()

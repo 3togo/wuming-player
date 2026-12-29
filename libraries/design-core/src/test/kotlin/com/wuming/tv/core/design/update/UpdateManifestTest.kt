@@ -21,6 +21,21 @@ class UpdateManifestTest {
         assertNull(select(code = 643))
     }
 
+    @Test fun brokenDeltaNeverDisablesFullDownload() {
+        val patch = """{"format":1,"size":123,"baseSha256":"${"c".repeat(64)}","sha256":"${"d".repeat(64)}",
+            "url":"https://github.com/3togo/TV-updates/releases/download/test/player.wmd"}"""
+        val json = manifest().replace(""""mode":""", """"size":456,"delta":$patch,"mode":""")
+        val valid = select(json)!!
+        assertEquals(123L, valid.delta!!.size)
+        for (bad in listOf(json.replace("123", "456"), json.replace("123", "1.5"),
+            json.replace("player.wmd", "../player.wmd"), json.replace("player.wmd", "player.apk"),
+            json.replace("format", "unsupported"), json.replace("c".repeat(64), "unknown"))) {
+            assertEquals(valid.copy(delta = null), select(bad))
+        }
+        assertEquals(valid, UpdateManifest.newest(listOf(valid.copy(delta = null), valid)))
+        assertNull(UpdateManifest.newest(listOf(valid, valid.copy(delta = valid.delta!!.copy(size = 124))))!!.delta)
+    }
+
     @Test fun acceptsProjectGiteeMirror() {
         val mirrored = manifest().replace("github.com/3togo", "gitee.com/freetogo")
         assertEquals(642, select(mirrored)!!.code)

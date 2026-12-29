@@ -79,10 +79,14 @@ public class UpdateMirrorsInstrumentedTest {
     }
 
     private ResponseBody apkBody() throws IOException {
-        final BufferedSource source = Okio.buffer(Okio.source(fixture));
+        return fileBody(fixture);
+    }
+
+    private ResponseBody fileBody(File file) throws IOException {
+        final BufferedSource source = Okio.buffer(Okio.source(file));
         return new ResponseBody() {
             @Override public MediaType contentType() { return MediaType.parse("application/vnd.android.package-archive"); }
-            @Override public long contentLength() { return fixture.length(); }
+            @Override public long contentLength() { return file.length(); }
             @Override public BufferedSource source() { return source; }
         };
     }
@@ -122,6 +126,13 @@ public class UpdateMirrorsInstrumentedTest {
             }
             return publicDownload ? chain.proceed(chain.request()) : response(chain.request(), apkBody());
         }).build();
+        runTransfer(selected, http, publicDownload ? 100 : 30);
+        assertEquals(giteeFirst ? Arrays.asList("gitee.com", "github.com") : Arrays.asList("github.com", "gitee.com"), attempts);
+        assertEquals(attempts.get(1), Prefers.getString("update_mirror_host"));
+        assertEquals(fixture.length(), destination.length());
+    }
+
+    private void runTransfer(UpdateArtifact selected, OkHttpClient http, int seconds) throws Exception {
         CountDownLatch done = new CountDownLatch(1);
         AtomicReference<String> failure = new AtomicReference<>();
         AtomicInteger successes = new AtomicInteger();
@@ -133,12 +144,50 @@ public class UpdateMirrorsInstrumentedTest {
                 @Override public void success(File result) { successes.incrementAndGet(); done.countDown(); }
             });
         });
-        assertTrue("Transfer timed out", done.await(publicDownload ? 100 : 30, TimeUnit.SECONDS));
+        assertTrue("Transfer timed out", done.await(seconds, TimeUnit.SECONDS));
         assertNull(failure.get());
         assertEquals(1, successes.get());
-        assertEquals(giteeFirst ? Arrays.asList("gitee.com", "github.com") : Arrays.asList("github.com", "gitee.com"), attempts);
-        assertEquals(attempts.get(1), Prefers.getString("update_mirror_host"));
-        assertEquals(fixture.length(), destination.length());
+    }
+
+    @Test(timeout = 180000) public void incrementalAndFullFallback() throws Exception {
+        File patch = new File(App.get().getCacheDir(), "mirror-test.wmd");
+        org.junit.Assume.assumeTrue("Requires signed delta fixtures", patch.isFile());
+        for (String scenario : Arrays.asList("valid", "corrupt", "offline", "wrong-base")) {
+            String json = manifest;
+            if (scenario.equals("wrong-base")) {
+                com.google.gson.JsonObject root = com.google.gson.JsonParser.parseString(manifest).getAsJsonObject();
+                root.getAsJsonArray("artifacts").get(0).getAsJsonObject().getAsJsonObject("delta")
+                        .addProperty("baseSha256", String.join("", Collections.nCopies(64, "0")));
+                json = root.toString();
+            }
+            UpdateArtifact selected = UpdateManifest.select(json, BuildConfig.UPDATE_REPOSITORY, BuildConfig.BUILD_TYPE,
+                    BuildConfig.FLAVOR_mode, BuildConfig.FLAVOR_abi, BuildConfig.APPLICATION_ID, installedCode());
+            assertNotNull(selected);
+            assertNotNull(selected.getDelta());
+            List<String> requests = Collections.synchronizedList(new ArrayList<>());
+            OkHttpClient client = UpdateClient.apkHttp.newBuilder().addInterceptor(chain -> {
+                Request request = chain.request();
+                if (request.url().encodedPath().endsWith(".wmd")) {
+                    requests.add("patch");
+                    if (scenario.equals("offline")) throw new IOException("Injected patch outage");
+                    if (scenario.equals("corrupt")) {
+                        byte[] bytes = Files.readAllBytes(patch.toPath());
+                        bytes[bytes.length / 2] ^= 1;
+                        return response(request, ResponseBody.create(MediaType.parse("application/octet-stream"), bytes));
+                    }
+                    return response(request, fileBody(patch));
+                }
+                requests.add("full");
+                return response(request, apkBody());
+            }).build();
+            Files.deleteIfExists(destination.toPath());
+            runTransfer(selected, client, 40);
+            assertEquals(scenario, scenario.equals("valid") ? Collections.singletonList("patch")
+                    : scenario.equals("wrong-base") ? Collections.singletonList("full")
+                    : Arrays.asList("patch", "full"), requests);
+            assertEquals(selected.getSha256(), com.wuming.tv.core.base.Digests.sha256Hex(Files.newInputStream(destination.toPath())));
+            android.util.Log.i("DeltaTest", scenario + " verified " + requests);
+        }
     }
 
     @Test(timeout = 45000) public void giteeDownloadFailureFallsBackToGithub() throws Exception { transfer(true, false); }

@@ -6,11 +6,12 @@ import com.wuming.tv.core.base.Digests
 import java.net.URI
 
 /** Shared update selection policy; HTTP, package inspection and installation are platform ports. */
-data class UpdateArtifact(
+data class UpdateArtifact @JvmOverloads constructor(
     val code: Int, val name: String, val description: String,
     val url: String, val sha256: String, val certificateSha256: String,
     val packageName: String,
     val urls: List<String> = listOf(url),
+    val delta: ApkDelta? = null,
 )
 
 object UpdateManifest {
@@ -72,7 +73,8 @@ object UpdateManifest {
         val certificate = asset["certificateSha256"]?.asString ?: throw IllegalArgumentException("Missing certificateSha256")
         require(Digests.isSha256Hex(digest) && Digests.isSha256Hex(certificate))
         return UpdateArtifact(code, root["name"]?.asString ?: "", root["desc"]?.asString ?: "",
-            url, digest, certificate, packageName, urls) to asset
+            url, digest, certificate, packageName, urls,
+            if (extension == ".apk") ApkDelta.parse(asset, repository, channel) else null) to asset
     }
 
     /** Results are supplied in response order. A lagging mirror must not mask a newer build. */
@@ -84,7 +86,13 @@ object UpdateManifest {
         require(newest.all { it.sha256 == first.sha256 && it.certificateSha256 == first.certificateSha256 &&
             it.packageName == first.packageName }) { "Update mirrors disagree about version $code" }
         val urls = newest.flatMap { it.urls }.distinct().sortedBy { if (URI(it).host == preferredHost) 0 else 1 }
-        return first.copy(url = urls.first(), urls = urls)
+        val patches = newest.mapNotNull { it.delta }
+        val delta = patches.firstOrNull()?.let { selected ->
+            if (patches.any { it.copy(urls = selected.urls) != selected }) null
+            else selected.copy(urls = patches.flatMap { it.urls }.distinct()
+                .sortedBy { if (URI(it).host == preferredHost) 0 else 1 })
+        }
+        return first.copy(url = urls.first(), urls = urls, delta = delta)
     }
 
     internal fun validatedUrls(asset: JsonObject, repository: String, channel: String, extension: String): List<String> {
