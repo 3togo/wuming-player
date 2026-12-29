@@ -1,5 +1,28 @@
 # HLS ad filtering contracts
 
+## Repeated opening and mid-programme advertisements
+
+A short clear clip can play before the programme and again between two
+encrypted programme sections. The existing video probes skip these playlists.
+The shared filter now checks the playlist itself after the existing passes.
+It makes no extra network requests.
+
+The rule requires a complete VOD playlist with alternating clear and encrypted
+blocks separated by discontinuities. At least two identical clear clips must
+appear, starting at the beginning. Each clip contains 2–15 distinct segments
+and lasts at most 30 seconds. Every programme section lasts at least a minute,
+uses distinct segment references, and declares the same AES-128 key with an
+explicit IV. Implicit IVs, unsupported segment tags, missing endings or a
+different second clip leave this pass inactive. The output retains programme
+boundaries and resolves both media and key URLs against the served playlist.
+
+A legitimate repeated bumper with this exact structure could also match.
+A single opening clip is insufficient. In a replay of the reported playlist,
+the old filter retained all 184 segments. The new filter removed two identical
+nine-segment clips of 25.76 seconds each, keeping all 166 programme segments
+in order and both programme key declarations. No source URLs or media are
+needed for the synthetic regression in `HlsRepeatedIntroTest`.
+
 ## Appended advertisements (shared Linux and Android detector)
 
 `HlsAppendedAdFilter` runs after the existing enclosed-insertion passes in

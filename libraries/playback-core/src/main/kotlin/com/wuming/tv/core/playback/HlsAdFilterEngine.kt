@@ -12,6 +12,7 @@ object HlsAdFilterEngine {
         val insertion: HlsResolutionAdFilter.Result,
         val legacyFailure: String?,
         val appended: HlsResolutionAdFilter.Result = HlsResolutionAdFilter.Result(content, 0, 0),
+        val repeated: HlsResolutionAdFilter.Result? = null,
     )
 
     @JvmStatic
@@ -30,12 +31,14 @@ object HlsAdFilterEngine {
         val resolution = HlsResolutionAdFilter.filter(base, legacy ?: playlist, sharedProbe, resolver)
         val insertion = HlsTimestampInsertionFilter.filter(base, resolution.content, sharedProbe, resolver)
         val appended = HlsAppendedAdFilter.filter(base, insertion.content, sharedProbe, resolver)
+        val repeated = HlsResolutionAdFilter.repeatedIntro(base, appended.content, resolver)
         val replacement = when {
+            repeated != null -> repeated.content
             appended.removedSegments > 0 -> appended.content
             insertion.removedSegments > 0 -> insertion.content
             resolution.removedSegments > 0 -> resolution.content
             else -> legacy
         }
-        return Result(replacement ?: playlist, replacement, resolution, insertion, legacyFailure, appended)
+        return Result(replacement ?: playlist, replacement, resolution, insertion, legacyFailure, appended, repeated)
     }
 }

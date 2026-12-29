@@ -269,6 +269,54 @@ object HlsResolutionAdFilter {
         return cache[segment.url]
     }
 
+    private const val CLEAR = "#EXT-X-KEY:METHOD=NONE"
+    private const val BOUNDARY = "#EXT-X-DISCONTINUITY"
+    private val explicitKey = Regex("""#EXT-X-KEY:METHOD=AES-128,URI="[^"]+",IV=0[xX][0-9a-fA-F]{32}""")
+    private val headerTag = Regex("""#EXT-X-(?:VERSION|TARGETDURATION|MEDIA-SEQUENCE):[0-9]+""")
+
+    /** A short clear intro repeats verbatim between long programme blocks.
+     * Never renumber segments whose IV depends on their original sequence. */
+    internal fun repeatedIntro(base: String, playlist: String, resolver: BiFunction<String, String, String>): Result? {
+        if (!playlist.contains(CLEAR) || !playlist.contains(BOUNDARY)) return null
+        try {
+            val blocks = parse(base, playlist) { _, reference -> reference }
+            if (blocks.size < 4 || blocks.size % 2 != 0) return null
+            val intro = blocks.first()
+            if (intro.segments.size !in 2..15 || intro.duration > MAX_TIMESTAMP_INSERTION_SECONDS) return null
+            val header = intro.lines.takeWhile { it != CLEAR }
+            if (header.firstOrNull() != "#EXTM3U" || "#EXT-X-PLAYLIST-TYPE:VOD" !in header ||
+                header.drop(1).any { it != "#EXT-X-PLAYLIST-TYPE:VOD" && !headerTag.matches(it) }) return null
+            val clip = intro.lines.drop(header.size)
+            val key = blocks[1].lines.getOrNull(1) ?: return null
+            if (!explicitKey.matches(key)) return null
+            val output = header.toMutableList()
+            val seen = intro.segments.map { it.url }.toMutableSet()
+            if (seen.size != intro.segments.size) return null
+            for ((index, block) in blocks.withIndex()) {
+                val lines = block.lines.filter { it.isNotBlank() }
+                val start = if (index == 0) header.size else 1
+                if (index != 0 && lines.firstOrNull() != BOUNDARY) return null
+                val last = index == blocks.lastIndex
+                if (last && lines.lastOrNull() != "#EXT-X-ENDLIST") return null
+                // Only a key followed by simple duration/URI pairs is supported.
+                if (lines.size != start + 1 + 2 * block.segments.size + (if (last) 1 else 0)) return null
+                if (index % 2 == 0) {
+                    if (lines.drop(start) != clip) return null
+                } else {
+                    if (lines[start] != key || block.duration < MIN_PROGRAMME_SECONDS ||
+                        block.segments.any { !seen.add(it.url) }) return null
+                    output.addAll(if (index == 1) lines.drop(1) else lines)
+                }
+            }
+            val content = HlsReferenceRewriter.rewrite(output.joinToString("\n"),
+                { reference -> resolver.apply(base, reference) }, { url, _ -> url })
+            val count = blocks.size / 2
+            return Result(content, count, count * intro.segments.size)
+        } catch (_: RuntimeException) {
+            return null
+        }
+    }
+
     private fun parse(base: String, playlist: String, resolver: (String, String) -> String): MutableList<Block> {
         val blocks = mutableListOf<Block>()
         var block = Block()
@@ -276,7 +324,7 @@ object HlsResolutionAdFilter {
         var duration = -1.0
         for (raw in playlist.split(Regex("\\r?\\n"))) {
             val line = raw.trim()
-            if (line == "#EXT-X-DISCONTINUITY") {
+            if (line == BOUNDARY) {
                 if (duration >= 0) throw IllegalArgumentException("Incomplete segment")
                 if (block.segments.isNotEmpty()) {
                     block = Block()

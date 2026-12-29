@@ -32,6 +32,9 @@ object M3u8 {
             "timestamp-insertion: removedBlocks=${prepared.insertion.removedBlocks}, removedSegments=${prepared.insertion.removedSegments}")
         if (prepared.appended.removedSegments > 0) android.util.Log.i("HlsAdFilter",
             "appended-ad: removedBlocks=${prepared.appended.removedBlocks}, removedSegments=${prepared.appended.removedSegments}")
+        prepared.repeated?.let {
+            android.util.Log.i("HlsAdFilter", "repeated-intro: removedBlocks=${it.removedBlocks}, removedSegments=${it.removedSegments}")
+        }
         return prepared.replacement
     }
 

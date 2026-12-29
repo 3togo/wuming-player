@@ -327,7 +327,7 @@ private class HlsCompatibilityRelay(
         val removed = HlsManifestDetector.segmentCount(original) - HlsManifestDetector.segmentCount(filtered)
         logger.info("HLS preparation host=${base.host} removedSegments=$removed " +
             "resolutionBlocks=${prepared.resolution.removedBlocks} timestampBlocks=${prepared.insertion.removedBlocks} " +
-            "appendedBlocks=${prepared.appended.removedBlocks} " +
+            "appendedBlocks=${prepared.appended.removedBlocks} repeatedBlocks=${prepared.repeated?.removedBlocks ?: 0} " +
             "segmentProbes=${session.requestCount}")
 
         return com.wuming.tv.core.playback.HlsReferenceRewriter.rewrite(filtered,
