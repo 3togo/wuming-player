@@ -13,15 +13,15 @@ class DesktopDepotTest {
     fun `loads the same bundled VOD and Live depot used by leanback`() {
         val depot = DesktopDepot.load()
 
-        if (!com.wuming.tv.core.base.EditionSettings.current.nativeProtocols) {
-            // Since 29f982e the public edition bundles a default warehouse index for VOD;
-            // the asset-parity assertions below pin its exact contents.
-            assertTrue(depot.vod.isNotEmpty())
-            assertTrue(depot.live.any { it.location == "assets://live/public_samples.m3u8" })
-        }
-        assertTrue(depot.live.isNotEmpty())
         val root = generateSequence(Path.of("").toAbsolutePath()) { it.parent }
             .first { Files.isRegularFile(it.resolve("settings.gradle")) }
+        assertTrue(depot.vod.isNotEmpty())
+        assertTrue(depot.live.isNotEmpty())
+        // Both editions can delegate native protocols to the companion. Only the
+        // public depot ships the sample playlist.
+        if (!Files.isRegularFile(root.resolve("gradle/private-distribution.json"))) {
+            assertTrue(depot.live.any { it.location == "assets://live/public_samples.m3u8" })
+        }
         val androidAsset = JsonParser.parseString(Files.readString(
             root.resolve("app/src/main/assets/depot.json"))).asJsonObject
         fun urls(key: String) = androidAsset.getAsJsonArray(key)
