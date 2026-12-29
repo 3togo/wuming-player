@@ -40,7 +40,8 @@ class CatalogImportActivity : AppCompatActivity() {
             restoredUri != null -> confirm(Uri.parse(restoredUri))
             intent.action == Intent.ACTION_VIEW -> {
                 val uri = intent.data
-                if (callingPackage == UPDATER && uri == Uri.parse("content://$UPDATER.catalog/source-catalog.json") &&
+                if (callingPackage == UPDATER && uri != null &&
+                    uri == Uri.parse("content://$UPDATER.catalog/source-catalog.json") &&
                     intent.type == SourceCatalogPack.MIME_TYPE
                 ) confirm(uri) else finish()
             }
