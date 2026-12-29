@@ -218,7 +218,16 @@ public class Site implements Parcelable, com.wuming.tv.core.catalog.SiteView {
         return BeanUtils.emptyIfNull(ext);
     }
 
+    // Only the live configuration needs the original URL after fetchExt expands it.
+    @Ignore
+    private transient String extSource;
+
+    public String configuredExt() {
+        return extSource == null ? getExt() : extSource;
+    }
+
     public void setExt(String ext) {
+        extSource = null;
         this.ext = ext.trim();
     }
 
@@ -349,7 +358,10 @@ public class Site implements Parcelable, com.wuming.tv.core.catalog.SiteView {
     public Site fetchExt() {
         if (!UrlUtil.isHttp(getExt())) return this;
         String extend = OkHttp.string(getExt());
-        if (!extend.isEmpty()) setExt(extend);
+        if (!extend.isEmpty()) {
+            extSource = configuredExt();
+            ext = extend.trim();
+        }
         return this;
     }
 

@@ -190,36 +190,43 @@ public class JarLoader {
     }
 
     public synchronized void parseJar(String key, String jar) {
-        if (jar == null || jar.isEmpty()) return;
-        if (loaders.containsKey(key)) return;
+        try {
+            loadJar(key, jar);
+        } catch (Exception error) {
+            AppLog.e(TAG, error);
+        }
+    }
+
+    private DexClassLoader loadJar(String key, String jar) throws Exception {
+        if (jar == null || jar.isEmpty()) return null;
+        DexClassLoader existing = loaders.get(key);
+        if (existing != null) return existing;
         if (jar.startsWith("assets")) jar = UrlUtil.convert(jar);
         final String jarUrl = jar;
 
         DexClassLoader loader = null;
-        try {
-            SpiderReference reference = SpiderLocation.parse(jarUrl);
-            if (reference == null) return;
-            String jarPath = reference.getLocation();
-            SpiderDigest expected = resolveDigest(reference.getDigest());
-            ProviderJarCache cache = new ProviderJarCache(Path.jar(), Util.md5(jarUrl));
+        SpiderReference reference = SpiderLocation.parse(jarUrl);
+        if (reference == null) return null;
+        String jarPath = reference.getLocation();
+        SpiderDigest expected = resolveDigest(reference.getDigest());
+        ProviderJarCache cache = new ProviderJarCache(Path.jar(), Util.md5(jarUrl));
 
-            if (UrlUtil.isHttp(jarPath)) {
-                loader = loadRemote(key, jarPath, expected, cache);
-            } else if (jarPath.startsWith("file")) {
-                File local = Path.local(jarPath);
-                if (cache.accepts(local, expected)) loader = loadInternal(key, local);
-            }
-        } catch (Exception e) {
-            AppLog.e(TAG, e);
+        if (UrlUtil.isHttp(jarPath)) {
+            loader = loadRemote(key, jarPath, expected, cache);
+        } else if (jarPath.startsWith("file")) {
+            File local = Path.local(jarPath);
+            if (cache.accepts(local, expected)) loader = loadInternal(key, local);
         }
 
         if (loader != null) {
             loaders.putIfAbsent(key, loader);
             evictLoaders();
         }
+        return loader;
     }
 
-    private DexClassLoader loadRemote(String key, String location, SpiderDigest expected, ProviderJarCache cache) {
+    private DexClassLoader loadRemote(String key, String location, SpiderDigest expected, ProviderJarCache cache) throws Exception {
+        Exception failure = null;
         DexClassLoader loader = null;
         File candidate = Path.jar(location);
         try {
@@ -237,10 +244,13 @@ public class JarLoader {
                 return loader;
             }
         } catch (Exception error) {
-            AppLog.e(TAG, error);
+            failure = error;
         }
         File previous = cache.recover(expected);
-        if (previous == null) return null;
+        if (previous == null) {
+            if (failure != null) throw failure;
+            return null;
+        }
         AppLog.i(TAG, "Trying initialized provider JAR cache after candidate failure");
         return loadInternal(key, previous);
     }
@@ -252,12 +262,9 @@ public class JarLoader {
 
     public synchronized DexClassLoader dex(String jar) {
         try {
-            String jaKey = Util.md5(jar);
-            parseJar(jaKey, jar);
-            return loaders.get(jaKey);
-        } catch (Throwable e) {
-            AppLog.e(TAG, e);
-            return null;
+            return loadJar(Util.md5(jar), jar);
+        } catch (Exception error) {
+            throw new IllegalStateException(error.getMessage(), error);
         }
     }
 
@@ -283,8 +290,7 @@ public class JarLoader {
         Spider existing = spiders.get(spKey);
         if (existing != null) return existing;
         try {
-            parseJar(jaKey, jar);
-            DexClassLoader loader = loaders.get(jaKey);
+            DexClassLoader loader = loadJar(jaKey, jar);
             if (loader == null) return new SpiderNull();
             if (api == null || !api.startsWith("csp_") || api.length() == 4) return new SpiderNull();
             Spider spider = createSpider(loader, App.get(), key, api, ext);
@@ -293,7 +299,11 @@ public class JarLoader {
             return spider;
         } catch (Throwable e) {
             AppLog.e(TAG, e);
-            return new SpiderNull();
+            return new Spider() {
+                @Override public String homeContent(boolean filter) throws Exception {
+                    throw new IllegalStateException("Provider initialization failed", e);
+                }
+            };
         }
     }
 

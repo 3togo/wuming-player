@@ -165,18 +165,31 @@ public class Result implements Parcelable {
         this.mediaUri = in.readString();
     }
 
+    // Local request metadata only. Never accept this marker from provider JSON.
+    private transient boolean invalidPayload;
+
+    public boolean parseFailed() {
+        return invalidPayload;
+    }
+
+    private static Result invalid() {
+        Result result = empty();
+        result.invalidPayload = true;
+        return result;
+    }
+
     public static Result objectFrom(String str) {
         try {
             return App.gson().fromJson(str, Result.class);
         } catch (Exception e) {
             AppLog.w("ProviderResult", "JSON parsing failed (" + e.getClass().getSimpleName() + ")");
-            return empty();
+            return invalid();
         }
     }
 
     public static Result fromJson(String str) {
         Result result = objectFrom(str);
-        return result == null ? empty() : result.trans();
+        return result == null ? invalid() : result.trans();
     }
 
     public static Result fromXml(String str) {
@@ -184,7 +197,7 @@ public class Result implements Parcelable {
             return new Persister().read(Result.class, str, false).trans();
         } catch (Exception e) {
             AppLog.w("ProviderResult", "XML parsing failed (" + e.getClass().getSimpleName() + ")");
-            return empty();
+            return invalid();
         }
     }
 

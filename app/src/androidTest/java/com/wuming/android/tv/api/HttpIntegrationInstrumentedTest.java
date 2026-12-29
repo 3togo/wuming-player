@@ -8,6 +8,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import com.github.catvod.net.OkHttp;
 import com.wuming.android.tv.bean.Result;
 import com.wuming.android.tv.bean.Site;
+import com.wuming.tv.core.catalog.SiteAccess;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
@@ -114,7 +115,33 @@ public class HttpIntegrationInstrumentedTest {
         assertEquals("Movies", home.getTypes().get(0).getTypeName());
     }
 
+    @Test
+    public void siteRowFollowsActualHomeOutcomesAndClearsOnRetry() throws Exception {
+        Site site = collection("/status", 1);
+        site.setCategories(List.of());
+        server.statusBody = "{\"list\":[]}";
+        new HomeRequest(site).prefetch();
+        assertEquals(SiteAccess.EMPTY, HomeRequest.status(site));
+
+        server.statusBody = "broken";
+        new HomeRequest(site).prefetch();
+        assertEquals(SiteAccess.FAILED, HomeRequest.status(site));
+
+        server.statusBody = null;
+        assertThrows(IOException.class, () -> new HomeRequest(site).prefetch());
+        assertEquals(SiteAccess.MISSING, HomeRequest.status(site));
+        assertEquals(SiteAccess.NORMAL, HomeRequest.status(collection("/different", 1)));
+
+        HomeRequest timeout = new HomeRequest(site);
+        timeout.finish(null, new java.util.concurrent.TimeoutException());
+        assertEquals(SiteAccess.TIMEOUT, HomeRequest.status(site));
+        server.statusBody = "{\"class\":[{\"type_id\":\"1\",\"type_name\":\"Movies\"}]}";
+        new HomeRequest(site).prefetch();
+        assertEquals(SiteAccess.NORMAL, HomeRequest.status(site));
+    }
+
     private static final class FixtureServer extends NanoHTTPD {
+        volatile String statusBody;
         final List<String> detailIds = new CopyOnWriteArrayList<>();
         final List<String> pages = new CopyOnWriteArrayList<>();
 
@@ -155,6 +182,9 @@ public class HttpIntegrationInstrumentedTest {
                         "{\"sites\":[{\"key\":\"fixture\",\"name\":\"../Provider name\","
                                 + "\"api\":\"./sites.json\"}],\"spider\":\"../scripts/spider.js?v=1\"}");
                 case "/xml", "/json", "/invalid", "/unavailable", "/empty" -> collectionResponse(session);
+                case "/status" -> statusBody == null
+                        ? newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain", "missing")
+                        : newFixedLengthResponse(Response.Status.OK, "application/json", statusBody);
                 case "/redirect" -> redirect(session);
                 case "/target" -> newFixedLengthResponse("redirected");
                 case "/headers" -> newFixedLengthResponse(

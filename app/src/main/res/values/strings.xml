@@ -757,4 +757,9 @@
     <string name="episode_nearby">Nearby episodes</string>
     <string name="vod_category_remote_hint">Category — OK: Filters · Hold OK: Refresh</string>
     <string name="collection_home_empty">No recommendations in the selected categories. Try another category.</string>
+    <string name="access_legend">Last load</string>
+    <string name="access_empty">Empty</string>
+    <string name="access_timeout">Timeout</string>
+    <string name="access_failed">Failed</string>
+    <string name="access_missing" translatable="false">404</string>
 </resources>

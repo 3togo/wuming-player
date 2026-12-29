@@ -723,4 +723,8 @@
     <string name="episode_nearby">附近剧集</string>
     <string name="vod_category_remote_hint">分类按钮：短按确定筛选，长按确定刷新</string>
     <string name="collection_home_empty">所选分类暂无推荐，请试试其他分类。</string>
+    <string name="access_legend">上次加载</string>
+    <string name="access_empty">空白</string>
+    <string name="access_timeout">超时</string>
+    <string name="access_failed">失败</string>
 </resources>

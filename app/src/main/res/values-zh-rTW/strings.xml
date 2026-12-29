@@ -695,4 +695,8 @@
     <string name="episode_nearby">附近劇集</string>
     <string name="vod_category_remote_hint">分類按鈕：短按確定篩選，長按確定重新整理</string>
     <string name="collection_home_empty">所選分類暫無推薦，請試試其他分類。</string>
+    <string name="access_legend">上次載入</string>
+    <string name="access_empty">空白</string>
+    <string name="access_timeout">逾時</string>
+    <string name="access_failed">失敗</string>
 </resources>

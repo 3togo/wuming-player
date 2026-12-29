@@ -123,12 +123,21 @@ public class SiteApi {
     }
 
     public static String call(@NonNull Site site, @NonNull ArrayMap<String, String> params) throws IOException {
+        return call(site, params, false);
+    }
+
+    private static String call(Site site, ArrayMap<String, String> params, boolean requireSuccess) throws IOException {
         if (!site.getExt().isEmpty()) params.put("extend", site.getExt());
         Call call = site.getExt().length() <= 1000 ? OkHttp.newCall(site.getApi(), site.getHeader(), params) : OkHttp.newCall(site.getApi(), site.getHeader(), OkHttp.toBody(params));
         try (Response response = call.execute()) {
+            if (requireSuccess) checkHomeResponse(response);
             okhttp3.ResponseBody body = response.body();
             return body != null ? body.string() : "";
         }
+    }
+
+    private static void checkHomeResponse(Response response) throws IOException {
+        if (!response.isSuccessful()) throw new IOException("HTTP " + response.code());
     }
 
     private static boolean isSpider(@NonNull Site site) {
@@ -143,6 +152,7 @@ public class SiteApi {
     public static Result homeContent(@NonNull Site site) throws Exception {
         if (isSpider(site)) {
             Spider spider = site.recent().spider();
+            if (spider instanceof com.github.catvod.crawler.SpiderNull) throw new IOException("Provider unavailable");
             boolean crash = Prefers.getBoolean("crash");
             String home = crash ? "" : spider.homeContent(true);
             String video = crash ? "" : spider.homeVideoContent();
@@ -150,20 +160,25 @@ public class SiteApi {
             SpiderDebug.log("home", home);
             SpiderDebug.log("homeVideo", video);
             Result result = Result.fromJson(home);
-            List<Vod> list = Result.fromJson(video).getList();
-            if (list != null && !list.isEmpty()) result.setList(list);
+            if (video != null && !video.trim().isEmpty()) {
+                Result supplemental = Result.fromJson(video);
+                if (!supplemental.getList().isEmpty()) result.setList(supplemental.getList());
+                else if (result.getList().isEmpty() && result.getTypes().isEmpty() &&
+                        (supplemental.parseFailed() || supplemental.hasMsg())) return supplemental;
+            }
             setTypes(site, result);
             return VideoRankManager.apply(site.getKey(), result);
         } else if (site.getType() == 4) {
             ArrayMap<String, String> params = new ArrayMap<>();
             params.put("filter", "true");
-            String homeContent = call(site.fetchExt(), params);
+            String homeContent = call(site.fetchExt(), params, true);
             SpiderDebug.log("home", homeContent);
             Result result = Result.fromJson(homeContent);
             setTypes(site, result);
             return VideoRankManager.apply(site.getKey(), result);
         } else {
             try (Response response = OkHttp.newCall(site.getApi(), site.getHeader()).execute()) {
+                checkHomeResponse(response);
                 okhttp3.ResponseBody responseBody = response.body();
                 String homeContent = responseBody != null ? responseBody.string() : "";
                 SpiderDebug.log("home", homeContent);

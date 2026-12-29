@@ -7,6 +7,13 @@ import org.junit.Test
 import java.io.InputStream
 
 class ScriptSpidersTest {
+    @Test fun homePreservesInitializationErrorsWithoutChangingOtherOperations() {
+        val spider = ScriptSpiders().reference("broken", "cache") { throw java.io.IOException("HTTP 404") }
+        val failure = org.junit.Assert.assertThrows(Exception::class.java) { spider.homeContent(true) }
+        assertEquals("HTTP 404", failure.cause?.message)
+        assertEquals("", spider.searchContent("test", false))
+    }
+
     @Test fun playbackAndOpenResponseKeepTheirOwnProviderAcrossReplacement() {
         val providers = ScriptSpiders()
         val disposed = mutableListOf<String>()

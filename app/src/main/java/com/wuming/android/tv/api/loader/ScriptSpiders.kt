@@ -78,12 +78,13 @@ internal class ScriptSpiders {
         return object : Spider() {
             init { siteKey = key.original }
 
-            private fun <R> call(operation: (Spider) -> R): R = try {
+            private fun <R> call(reportFailure: Boolean = false, operation: (Spider) -> R): R = try {
                 cache.useWithRetainer(key, createRuntime) { runtime, _ ->
                     if (recent == site) recentKey = key
                     operation(runtime.spider)
                 }
-            } catch (_: InitializationFailure) {
+            } catch (error: InitializationFailure) {
+                if (reportFailure) throw error
                 operation(SpiderNull())
             }
 
@@ -101,7 +102,7 @@ internal class ScriptSpiders {
                 }
             }
 
-            override fun homeContent(filter: Boolean) = call { it.homeContent(filter) }
+            override fun homeContent(filter: Boolean) = call(reportFailure = true) { it.homeContent(filter) }
             override fun homeVideoContent() = call { it.homeVideoContent() }
             override fun categoryContent(tid: String?, pg: String?, filter: Boolean, extend: HashMap<String, String>?) =
                 call { it.categoryContent(tid, pg, filter, extend) }

@@ -1,5 +1,7 @@
 package com.wuming.tv.desktop.ui
 
+import com.wuming.tv.core.catalog.SiteAccess
+
 import com.wuming.tv.core.catalog.CatalogItem
 import com.wuming.tv.core.catalog.CatalogItemKind
 import java.awt.BorderLayout
@@ -170,7 +172,7 @@ internal class LeanbackChip(
 }
 
 @Suppress("UNCHECKED_CAST")
-internal class NamedRenderer<T>(private val name: (T?) -> String) : javax.swing.DefaultListCellRenderer() {
+internal open class NamedRenderer<T>(private val name: (T?) -> String) : javax.swing.DefaultListCellRenderer() {
     override fun getListCellRendererComponent(
         list: JList<*>?, value: Any?, index: Int, selected: Boolean, focus: Boolean,
     ): java.awt.Component = super.getListCellRendererComponent(
@@ -183,6 +185,33 @@ internal class NamedRenderer<T>(private val name: (T?) -> String) : javax.swing.
             DesktopTvTheme.px(9),
         )
         verticalAlignment = javax.swing.SwingConstants.CENTER
+    }
+}
+
+internal class SourceChoiceRenderer(
+    unavailable: (String) -> String?,
+    private val status: (String) -> SiteAccess,
+) : NamedRenderer<CatalogSourceChoice>({ choice ->
+    choice?.source?.key?.let(unavailable)?.let { "${choice.name} · $it" } ?: choice?.name.orEmpty()
+}) {
+    override fun getListCellRendererComponent(
+        list: JList<*>?, value: Any?, index: Int, selected: Boolean, focus: Boolean,
+    ): java.awt.Component {
+        super.getListCellRendererComponent(list, value, index, selected, focus)
+        val key = (value as? CatalogSourceChoice)?.source?.key ?: return this
+        val (label, rgb) = when (status(key)) {
+            SiteAccess.NORMAL -> return this
+            SiteAccess.EMPTY -> "Empty" to 0xABAFB9
+            SiteAccess.MISSING -> "404" to 0xFF9297
+            SiteAccess.TIMEOUT -> "Timeout" to 0xFFD075
+            SiteAccess.FAILED -> "Failed" to 0xD7ABFF
+        }
+        text = "[$label] $text"
+        if (!selected) {
+            val color = java.awt.Color(rgb)
+            foreground = if (background.red > 150) color.darker().darker() else color
+        }
+        return this
     }
 }
 

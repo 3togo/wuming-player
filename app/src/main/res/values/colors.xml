@@ -37,6 +37,11 @@
     <color name="color_6A6A6A_95">#956A6A6A</color>
     <color name="color_3D3D3D">#3D3D3D</color>
 
+    <!-- Site picker outcomes on the dark dialog surface -->
+    <color name="site_missing">#FF9297</color>
+    <color name="site_timeout">#FFD075</color>
+    <color name="site_failed">#D7ABFF</color>
+
     <!-- Ranking UI colors -->
     <color name="ranking_blue">#FF64B5F6</color>
     <color name="ranking_blue_transparent">#6664B5F6</color>

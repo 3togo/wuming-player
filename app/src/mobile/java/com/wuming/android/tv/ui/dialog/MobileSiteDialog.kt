@@ -10,6 +10,7 @@ import com.wuming.android.tv.R
 import com.wuming.android.tv.bean.Site
 import com.wuming.android.tv.databinding.DialogSiteBinding
 import com.wuming.android.tv.impl.SiteCallback
+import com.wuming.android.tv.ui.adapter.SiteAccessStyle
 import com.wuming.android.tv.ui.adapter.MobileSiteAdapter
 import com.wuming.android.tv.ui.custom.SpaceItemDecoration
 import com.wuming.android.tv.utils.LayoutConfig
@@ -113,6 +114,7 @@ open class MobileSiteDialog private constructor(
     private fun setRecyclerView() {
         val padding = com.wuming.android.tv.utils.ControlSpacing.dimensionPixels(dialog.context, R.dimen.ds_space_large)
         binding.root.setPadding(padding, padding, padding, padding)
+        SiteAccessStyle.legend(binding.accessLegend)
         binding.recycler.adapter = adapter
         binding.recycler.itemAnimator = null
         binding.recycler.setHasFixedSize(true)

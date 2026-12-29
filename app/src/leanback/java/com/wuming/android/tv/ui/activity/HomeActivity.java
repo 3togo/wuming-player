@@ -283,9 +283,10 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
             Site homeSite = VodConfig.get().getHome();
             if (!homeSite.getKey().isEmpty()) {
                 prefetchedHomeKey = homeSite.getKey();
+                com.wuming.android.tv.api.HomeRequest request = new com.wuming.android.tv.api.HomeRequest(homeSite);
                 Task.execute(() -> {
                     try {
-                        prefetchedResult = com.wuming.android.tv.api.SiteApi.homeContent(homeSite);
+                        prefetchedResult = request.prefetch();
                     } catch (Exception e) {
                         prefetchedResult = null;
                     }
