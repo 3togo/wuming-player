@@ -45,6 +45,27 @@ class EncryptedUpdateTransfer(private val http: Call.Factory) : AutoCloseable {
             EncryptedCatalogUpdates.select(it, channel, installedCode, keyId, maximumBytes)
         }, EncryptedCatalogUpdates::newest)
 
+    fun downloadCatalogZip(channel: String, maximumBytes: Long): Pair<Long, ByteArray> {
+        val update = requireNotNull(readFeeds(EncryptedCatalogUpdates.feeds(channel), {
+            EncryptedCatalogUpdates.archive(it, channel, maximumBytes)
+        }, EncryptedCatalogUpdates::newest))
+        require(update.archiveSize <= 1024 * 1024)
+        var last: Exception? = null
+        for (url in update.urls) {
+            try {
+                val bytes = request(url, 45) { response ->
+                    val source = response.body.source()
+                    require(!source.request(update.archiveSize + 1))
+                    require(source.buffer.size == update.archiveSize)
+                    source.readByteArray()
+                }
+                require(com.wuming.tv.core.base.Digests.sha256Hex(bytes) == update.archiveSha256)
+                return update.code to bytes
+            } catch (failure: Exception) { checkActive(); last = failure }
+        }
+        throw IOException("Catalog ZIP download failed", last)
+    }
+
     private fun <T> readFeeds(feeds: List<String>, select: (String) -> T?, newest: (List<T>) -> T?): T? {
         val updates = mutableListOf<T>()
         var valid = 0

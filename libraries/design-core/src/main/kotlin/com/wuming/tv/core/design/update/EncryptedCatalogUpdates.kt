@@ -34,7 +34,16 @@ object EncryptedCatalogUpdates {
     }
     fun feeds(channel: String) = EncryptedUpdateMetadata.feeds(channel, "source-catalog")
     fun select(json: String, channel: String, installedCode: Long, keyId: String, maximumBytes: Long): EncryptedCatalogUpdate? {
+        return select(UpdateManifest.parseRoot(json), channel, installedCode, keyId, maximumBytes)
+    }
+
+    /** Saving ciphertext does not require a companion or authorize decryption. */
+    internal fun archive(json: String, channel: String, maximumBytes: Long): EncryptedCatalogUpdate {
         val root = UpdateManifest.parseRoot(json)
+        return requireNotNull(select(root, channel, 0, root["keyId"]?.asString.orEmpty(), maximumBytes))
+    }
+
+    private fun select(root: JsonObject, channel: String, installedCode: Long, keyId: String, maximumBytes: Long): EncryptedCatalogUpdate? {
         require(root["schema"]?.asInt == 1 && root["channel"]?.asString == channel)
         val code = requireNotNull(root["code"]).asBigDecimal.longValueExact()
         require(code > 0)

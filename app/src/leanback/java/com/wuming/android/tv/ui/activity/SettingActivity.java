@@ -181,7 +181,7 @@ public class SettingActivity extends BaseActivity implements ConfigCallback, Sit
         mBinding.restore.setOnClickListener(this::onRestore);
         mBinding.version.setOnClickListener(this::onVersion);
         mBinding.engineUpdate.setOnClickListener(view -> com.wuming.android.tv.ui.PrivateComponentUpdates.openSdk(this));
-        mBinding.catalogUpdate.setOnClickListener(view -> com.wuming.android.tv.ui.PrivateComponentUpdates.updateCatalog(this, true));
+        mBinding.catalogUpdate.setOnClickListener(view -> com.wuming.android.tv.ui.PrivateComponentUpdates.showCatalogOptions(this));
         mBinding.vod.setOnLongClickListener(this::onVodEdit);
         mBinding.vodHome.setOnClickListener(this::onVodHome);
         mBinding.live.setOnLongClickListener(this::onLiveEdit);

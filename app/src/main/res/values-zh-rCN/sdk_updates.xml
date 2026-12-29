@@ -8,4 +8,8 @@
     <string name="catalog_update_current">目录已是最新版本。</string>
     <string name="catalog_update_failed">目录更新失败，请重试。</string>
     <string name="engine_update_check_failed">无法检查 SDK 更新，请在设置中重试。</string>
+    <string name="catalog_revision">目录版本 %1$d</string>
+    <string name="catalog_download_zip">下载最新版加密 ZIP</string>
+    <string name="catalog_zip_saved">目录已保存到 %1$s</string>
+    <string name="catalog_zip_failed">目录 ZIP 下载失败。</string>
 </resources>

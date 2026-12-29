@@ -8,4 +8,8 @@
     <string name="catalog_update_current">目錄已是最新版本。</string>
     <string name="catalog_update_failed">目錄更新失敗，請重試。</string>
     <string name="engine_update_check_failed">無法檢查 SDK 更新，請在設定中重試。</string>
+    <string name="catalog_revision">目錄版本 %1$d</string>
+    <string name="catalog_download_zip">下載最新版加密 ZIP</string>
+    <string name="catalog_zip_saved">目錄已儲存至 %1$s</string>
+    <string name="catalog_zip_failed">目錄 ZIP 下載失敗。</string>
 </resources>

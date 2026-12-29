@@ -1,6 +1,14 @@
 package com.wuming.android.tv.ui
 
 import android.app.Activity
+import android.content.ContentValues
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import com.wuming.android.tv.utils.TvAlertDialogBuilder
+import com.wuming.android.tv.utils.UpdateClient
+import com.wuming.tv.core.design.update.EncryptedUpdateTransfer
+import com.wuming.tv.core.source.config.SourceCatalogPack
 import com.wuming.android.tv.App
 import com.wuming.android.tv.BuildConfig
 import com.wuming.android.tv.R
@@ -42,9 +50,58 @@ object PrivateComponentUpdates {
                 notify(target, R.string.engine_update_check_failed)
             }
         }
-        if (!catalogChecked.get()) updateCatalog(activity, false)
+        if (!catalogChecked.get()) checkCatalog(activity, false)
     }
-    @Synchronized @JvmStatic fun updateCatalog(activity: Activity, manual: Boolean) {
+    @JvmStatic fun showCatalogOptions(activity: Activity) {
+        val code = AndroidSourceCatalogs.remoteCode(activity)
+        TvAlertDialogBuilder(activity)
+            .setTitle(if (code > 0) activity.getString(R.string.catalog_revision, code)
+                else activity.getString(R.string.catalog_update_action))
+            .setItems(arrayOf(activity.getString(R.string.catalog_update_action),
+                activity.getString(R.string.catalog_download_zip))) { _, index ->
+                if (index == 0) checkCatalog(activity, true) else downloadZip()
+            }.show()
+    }
+
+    private fun downloadZip() {
+        Notify.show(R.string.catalog_update_checking)
+        Task.execute {
+            val context = App.get()
+            val message = try {
+                val (code, bytes) = EncryptedUpdateTransfer(UpdateClient.apkHttp).use {
+                    it.downloadCatalogZip(BuildConfig.BUILD_TYPE, SourceCatalogPack.MAX_BYTES.toLong())
+                }
+                val name = "source-catalog-${BuildConfig.BUILD_TYPE}-$code.zip"
+                val path = if (Build.VERSION.SDK_INT >= 29) {
+                    val resolver = context.contentResolver
+                    val uri = requireNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, ContentValues().apply {
+                        put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+                        put(MediaStore.MediaColumns.MIME_TYPE, "application/zip")
+                        put(MediaStore.MediaColumns.IS_PENDING, 1)
+                    }))
+                    try {
+                        requireNotNull(resolver.openOutputStream(uri)).use { it.write(bytes) }
+                        check(resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null) == 1)
+                    } catch (error: Exception) {
+                        resolver.delete(uri, null, null)
+                        throw error
+                    }
+                    Environment.DIRECTORY_DOWNLOADS + "/" + name
+                } else {
+                    val dir = requireNotNull(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS))
+                    java.io.File.createTempFile(name.removeSuffix(".zip") + "-", ".zip", dir)
+                        .apply { writeBytes(bytes) }.absolutePath
+                }
+                context.getString(R.string.catalog_zip_saved, path)
+            } catch (error: Exception) {
+                AppLog.w(TAG, "Catalog ZIP failed (${error.javaClass.simpleName})")
+                context.getString(R.string.catalog_zip_failed)
+            }
+            App.post { Notify.show(message) }
+        }
+    }
+
+    @Synchronized private fun checkCatalog(activity: Activity, manual: Boolean) {
         if (!available(activity)) { if (manual) Notify.show(R.string.engine_update_bootstrap); return }
         val target = WeakReference(activity)
         if (manual) {

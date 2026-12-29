@@ -16,6 +16,7 @@ class EncryptedCatalogUpdatesTest {
         assertEquals("catalog.json", selected.entryName)
         assertEquals(2, selected.urls.size)
         assertNull(select(code = 7))
+        assertEquals(selected, EncryptedCatalogUpdates.archive(manifest(), "verification", 512 * 1024))
         assertEquals(selected, EncryptedCatalogUpdates.newest(listOf(selected, selected.copy(code = 6))))
         assertThrows(IllegalArgumentException::class.java) {
             EncryptedCatalogUpdates.newest(listOf(selected, selected.copy(payloadSha256 = "c".repeat(64))))
