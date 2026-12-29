@@ -706,13 +706,14 @@
     <string name="renderer_test_inconclusive">失败 / 不确定</string>
     <string name="renderer_test_not_fetched">电视未请求样本媒体，结果仍未知。</string>
     <string name="renderer_test_saved">已保存确认样本结果。</string>
+    <string name="source_import_title">导入来源</string>
     <string name="source_package_import">导入来源包 ZIP</string>
     <string name="source_package_select">选择启用的来源</string>
     <string name="source_package_name">来源包名称</string>
     <string name="source_package_name_hint">使用已有名称会更新该包。导入的来源尚未验证播放。</string>
     <string name="source_package_install">安装</string>
     <string name="source_package_installed">来源包已安装，请在资源仓库选用。</string>
-    <string name="source_package_rollback">回退来源包</string>
+    <string name="source_package_rollback">恢复上一版</string>
     <string name="source_package_restored">已恢复上一版，请重新加载配置。</string>
     <string name="source_package_no_previous">没有可恢复的上一版。</string>
     <string name="source_package_not_found">未找到来源配置。</string>
