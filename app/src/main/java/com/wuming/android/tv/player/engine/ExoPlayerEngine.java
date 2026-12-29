@@ -108,7 +108,7 @@ public class ExoPlayerEngine implements PlayerEngine {
         this.formatRetryAttempted = false;
         this.networkRetryCount = 0;
         this.pendingRetryDelayMs = 0L;
-        startInternal();
+        startInternal(0L);
     }
 
     @Override
@@ -176,8 +176,9 @@ public class ExoPlayerEngine implements PlayerEngine {
         };
     }
 
-    private void startInternal() {
-        startInternal(0L);
+    private long vodRetryPositionMs() {
+        // A pending initial seek is visible before the manifest reports seekability.
+        return player.isCurrentMediaItemLive() ? 0L : Math.max(0L, player.getCurrentPosition());
     }
 
     private void startInternal(long resumePositionMs) {
@@ -207,7 +208,7 @@ public class ExoPlayerEngine implements PlayerEngine {
         String mimeType = ExoUtil.getMimeType(error);
         if (mimeType == null || mimeType.equals(spec.getFormat())) return ErrorAction.FATAL;
         spec.setFormat(mimeType);
-        startInternal();
+        startInternal(vodRetryPositionMs());
         return ErrorAction.RECOVERED;
     }
 
@@ -223,7 +224,7 @@ public class ExoPlayerEngine implements PlayerEngine {
         spec.setFormat(null);
         spec.setHeaders(OpenDrivePlaybackHints.without(
                 spec.getHeaders(), OpenDrivePlaybackHints.HLS));
-        startInternal();
+        startInternal(vodRetryPositionMs());
         return ErrorAction.RECOVERED;
     }
 
@@ -248,8 +249,7 @@ public class ExoPlayerEngine implements PlayerEngine {
         networkRetryCount++;
         // A transient server error can happen after playback has progressed.
         // Preserve a seekable VOD position; live streams must rejoin at their live edge.
-        pendingRetryPositionMs = !player.isCurrentMediaItemLive() && player.isCurrentMediaItemSeekable()
-                ? Math.max(0L, player.getCurrentPosition()) : 0L;
+        pendingRetryPositionMs = player.isCurrentMediaItemSeekable() ? vodRetryPositionMs() : 0L;
         pendingRetryDelayMs = delay;
         return ErrorAction.RETRY;
     }

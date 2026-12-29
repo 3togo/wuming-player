@@ -7,6 +7,7 @@ import android.util.Log;
 import com.wuming.android.tv.utils.AppLog;
 
 import androidx.annotation.NonNull;
+import androidx.media3.common.MimeTypes;
 
 import com.wuming.android.tv.App;
 import com.wuming.android.tv.api.config.VodConfig;
@@ -252,7 +253,9 @@ public class Result implements Parcelable {
         result.header = source.header;
         result.subs = source.subs;
         result.danmaku = source.danmaku;
-        result.format = source.format;
+        // The filtered playlist is served at /m3u8 with no file extension.
+        // Identify it before Media3 chooses a progressive extractor for the initial seek.
+        result.format = MimeTypes.APPLICATION_M3U8;
         result.drm = source.drm;
         result.parse = source.parse;
         result.jx = source.jx;
