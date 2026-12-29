@@ -310,7 +310,7 @@ public abstract class BaseUpdater implements Download.Callback, DefaultLifecycle
     @Override
     public void success(File file) {
         if (destroyed) return;
-        try { FileUtil.openFile(file); }
+        try { FileUtil.installVerifiedUpdate(file); }
         catch (Exception e) { AppLog.e(TAG, e); Notify.show(R.string.update_failed); }
         dismiss();
     }

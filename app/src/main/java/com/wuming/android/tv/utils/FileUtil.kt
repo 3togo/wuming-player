@@ -1,6 +1,7 @@
 package com.wuming.android.tv.utils
 
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.StatFs
 import androidx.core.content.FileProvider
@@ -33,12 +34,37 @@ object FileUtil {
     fun getWallCache(): File = Path.files("wallpaper_cache")
 
     @JvmStatic
-    fun openFile(file: File) {
+    fun openFile(file: File) = openFile(file, false)
+
+    @JvmStatic
+    fun installVerifiedUpdate(file: File) = openFile(file, true)
+
+    private fun openFile(file: File, verifiedUpdate: Boolean) {
         val intent = Intent(Intent.ACTION_VIEW)
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         intent.setDataAndType(getShareUri(file), getMimeType(file.name))
-        App.get().startActivity(intent)
+        val app = App.get()
+        if (verifiedUpdate) {
+            // Some TV installers drop the intent grant when opening their staging activity.
+            // Scope the separate read grant to this APK and the system installer alone.
+            val installer = app.packageManager.queryIntentActivities(intent,
+                PackageManager.MATCH_DEFAULT_ONLY or PackageManager.MATCH_SYSTEM_ONLY)
+                .map { it.activityInfo.packageName }.distinct().singleOrNull()
+            if (installer != null) {
+                val uri = requireNotNull(intent.data)
+                intent.setPackage(installer)
+                app.grantUriPermission(installer, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                try {
+                    app.startActivity(intent)
+                } catch (error: RuntimeException) {
+                    app.revokeUriPermission(installer, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    throw error
+                }
+                return
+            }
+        }
+        app.startActivity(intent)
     }
 
     @JvmStatic
