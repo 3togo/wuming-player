@@ -1,6 +1,8 @@
 package com.wuming.android.tv.utils
 
 import android.content.Context
+import com.wuming.android.tv.BuildConfig
+import com.wuming.tv.core.design.update.InstallerCache
 import java.io.File
 import java.nio.file.Files
 import java.util.ArrayList
@@ -54,6 +56,7 @@ object StoragePressureManager {
             for (child in children) {
                 // SimpleCache owns this directory; its own LRU handles it.
                 if (child.name == "exo") continue
+                if ((InstallerCache.version(child.name) ?: 0) > BuildConfig.VERSION_CODE) continue
                 if (newestModified(child, root) >= recentCutoff) continue
                 candidates.add(child)
             }

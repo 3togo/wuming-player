@@ -28,7 +28,9 @@ class ApkDeltaTest {
                 patch.length(), 5, emptyList())
         }
         val valid = make()
-        valid.reconstruct(base, patch, result) { true }
+        val progress = mutableListOf<Int>()
+        valid.reconstruct(base, patch, result, { progress.add(it) }) { true }
+        assertEquals(listOf(95, 99), progress)
         assertEquals("cdeXY", result.readText())
         assertThrows(IllegalStateException::class.java) { valid.reconstruct(base, patch, result) { false } }
         for (delta in listOf(valid.copy(targetSize = 4), valid.copy(sha256 = "bad"), valid.copy(size = 1))) {

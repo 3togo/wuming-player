@@ -228,6 +228,7 @@ public class App extends Application implements Application.ActivityLifecycleCal
         // private credential-file access. UI/database/server startup belongs to
         // the main process and would otherwise duplicate work or contend for ports.
         if (providerProcess) return;
+        Task.execute(() -> com.wuming.tv.core.design.update.InstallerCache.removeInstalled(getCacheDir(), BuildConfig.VERSION_CODE));
         Task.execute(() -> {
             try {
                 com.wuming.android.tv.edition.AppExtensions.getCurrent().initialize();

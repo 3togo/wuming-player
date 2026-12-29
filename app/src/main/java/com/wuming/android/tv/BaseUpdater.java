@@ -24,6 +24,7 @@ import com.wuming.android.tv.utils.UpdateClient;
 import com.wuming.android.tv.utils.UpdateDownload;
 import com.github.catvod.utils.Path;
 
+import com.wuming.tv.core.design.update.InstallerCache;
 import com.wuming.tv.core.design.update.UpdateArtifact;
 import com.wuming.tv.core.design.update.UpdateManifest;
 
@@ -35,6 +36,7 @@ import java.util.Locale;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 public abstract class BaseUpdater implements Download.Callback, DefaultLifecycleObserver {
+    private static final int COMPLETION_DISPLAY_MS = 500;
     private static final String TAG = "BaseUpdater";
     private static final AtomicBoolean AUTO_CHECK_STARTED = new AtomicBoolean(false);
 
@@ -55,7 +57,7 @@ public abstract class BaseUpdater implements Download.Callback, DefaultLifecycle
         // URI allowed the 652 -> 653 in-app update with the same displayed versionName.
         // Keep BOTH version and checksum in the filename so different APK bytes never
         // share an installer URI. See docs/android-updates.md for reproduction/results.
-        return Path.cache("update-" + selected.getCode() + "-" + selected.getSha256() + ".apk");
+        return Path.cache(InstallerCache.fileName(selected.getCode(), selected.getSha256()));
     }
 
     public static BaseUpdater create() {
@@ -310,6 +312,21 @@ public abstract class BaseUpdater implements Download.Callback, DefaultLifecycle
     @Override
     public void success(File file) {
         if (destroyed) return;
+        if (download == null) {
+            // A previously verified background download is already ready to install.
+            install(file);
+            return;
+        }
+        AlertDialog completed = dialog;
+        if (completed == null || !completed.isShowing()) return;
+        // Verification and success can arrive in the same UI frame.
+        progress(100);
+        confirmButton().postDelayed(() -> {
+            if (!destroyed && dialog == completed && completed.isShowing()) install(file);
+        }, COMPLETION_DISPLAY_MS);
+    }
+
+    private void install(File file) {
         try { FileUtil.installVerifiedUpdate(file); }
         catch (Exception e) { AppLog.e(TAG, e); Notify.show(R.string.update_failed); }
         dismiss();

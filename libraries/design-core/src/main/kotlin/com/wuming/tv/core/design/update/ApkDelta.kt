@@ -15,6 +15,9 @@ data class ApkDelta(
     val baseSha256: String, val sha256: String, val size: Long, val targetSize: Long, val urls: List<String>,
 ) {
     companion object {
+        private const val DOWNLOAD_END = 90
+        private const val REBUILD_END = 99 // Only the host can verify the finished APK.
+
         fun parse(asset: JsonObject, repository: String, channel: String): ApkDelta? {
             val patch = asset.get("delta") ?: return null
             // Bad optional metadata must never disable a valid full APK.
@@ -43,7 +46,7 @@ data class ApkDelta(
             fetch(calls, urls.first(), patch, started, progress)
             val output = File.createTempFile("player-", ".apk", directory)
             try {
-                reconstruct(base, patch, output, active)
+                reconstruct(base, patch, output, progress, active)
                 check(active())
                 verifyAndCommit(output)
             } finally { output.delete() }
@@ -68,7 +71,7 @@ data class ApkDelta(
                     require(n > 0)
                     output.write(buffer, 0, n)
                     total += n
-                    val percent = (total * 90 / size).toInt()
+                    val percent = (total * DOWNLOAD_END / size).toInt()
                     if (percent != previous) progress(percent)
                     previous = percent
                 }
@@ -77,7 +80,7 @@ data class ApkDelta(
         }
     }
 
-    internal fun reconstruct(base: File, patch: File, output: File, active: () -> Boolean) {
+    internal fun reconstruct(base: File, patch: File, output: File, progress: (Int) -> Unit = {}, active: () -> Boolean) {
         require(patch.length() == size && Digests.sha256Hex(patch.inputStream()) == sha256)
         RandomAccessFile(base, "r").use { source ->
             patch.inputStream().buffered().use { stream ->
@@ -86,6 +89,7 @@ data class ApkDelta(
                     output.outputStream().buffered().use { destination ->
                         val buffer = ByteArray(65536)
                         var remaining = targetSize
+                        var previous = DOWNLOAD_END
                         var records = 0
                         while (remaining > 0) {
                             require(++records <= 65536)
@@ -96,13 +100,17 @@ data class ApkDelta(
                                 require(offset >= 0 && offset.toLong() + count <= source.length())
                                 source.seek(offset.toLong())
                             }
-                            remaining -= count
                             while (count > 0) {
                                 check(active())
                                 val n = minOf(count, buffer.size)
                                 if (offset == -1) input.readFully(buffer, 0, n) else source.readFully(buffer, 0, n)
                                 destination.write(buffer, 0, n)
                                 count -= n
+                                remaining -= n
+                                val percent = DOWNLOAD_END +
+                                    ((targetSize - remaining) * (REBUILD_END - DOWNLOAD_END) / targetSize).toInt()
+                                if (percent != previous) progress(percent)
+                                previous = percent
                             }
                         }
                         require(input.read() == -1)
