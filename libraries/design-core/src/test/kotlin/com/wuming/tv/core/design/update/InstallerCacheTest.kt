@@ -19,20 +19,32 @@ class InstallerCacheTest {
             .map { folder.newFile(it) }
         val directory = folder.newFolder(InstallerCache.fileName(666, hash))
         val nested = directory.resolve(old.name).apply { createNewFile() }
-        repeat(2) { InstallerCache.removeInstalled(folder.root, 690) }
+        repeat(2) { InstallerCache.cleanOnStartup(folder.root, 690, 0) }
         assertFalse(old.exists())
         assertFalse(installed.exists())
         assertTrue(pending.exists() && nested.exists() && keep.all { it.exists() })
-        InstallerCache.removeInstalled(folder.root, 691)
+        InstallerCache.cleanOnStartup(folder.root, 691, 0)
         assertFalse(pending.exists())
+    }
+
+    @Test fun removesInterruptedStagingFilesButKeepsCurrentDownloads() {
+        val patch = folder.newFile("player-1234567890123456780.wmd")
+        val apk = folder.newFile("player-1234567890123456781.apk")
+        val other = folder.newFile("player-fixture.apk")
+        val active = folder.newFile("player-1234567890123456789.wmd")
+        for (file in listOf(patch, apk, other)) assertTrue(file.setLastModified(10000))
+        InstallerCache.cleanOnStartup(folder.root, 691, active.lastModified())
+        assertFalse(patch.exists())
+        assertFalse(apk.exists())
+        assertTrue(other.exists() && active.exists())
     }
 
     @Test fun skipsLinksAndMissingCaches() {
         val target = folder.newFile()
         val link = folder.root.resolve(InstallerCache.fileName(1, "b".repeat(64)))
         Files.createSymbolicLink(link.toPath(), target.toPath())
-        InstallerCache.removeInstalled(folder.root.resolve("missing"), 1)
-        InstallerCache.removeInstalled(folder.root, 1)
+        InstallerCache.cleanOnStartup(folder.root.resolve("missing"), 1, 0)
+        InstallerCache.cleanOnStartup(folder.root, 1, 0)
         assertTrue(target.exists() && Files.isSymbolicLink(link.toPath()))
     }
 }
