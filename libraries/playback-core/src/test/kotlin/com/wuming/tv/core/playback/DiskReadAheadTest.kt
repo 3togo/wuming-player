@@ -198,10 +198,14 @@ class DiskReadAheadTest {
 
     @Test fun singleSlowOperationOrSustainedSlowStorageStopsSpeculationForTheStream() {
         val policy = pressured()
+        assertTrue(policy.shouldFill())
+        assertFalse(policy.allowRangeReserve)
         repeat(8) { policy.diskIo(65536, 1_000_000L) }
         assertTrue(policy.shouldFill())
         repeat(8) { policy.diskIo(65536, 5_000_000L) }
         assertTrue(policy.slowStorage)
+        assertTrue(policy.activated)
+        assertTrue(policy.allowRangeReserve)
         policy.networkRead(10_000)
         assertFalse(policy.shouldFill())
         val blocked = pressured()
@@ -227,6 +231,8 @@ class DiskReadAheadTest {
             assertTrue(observed.await(3, TimeUnit.SECONDS))
             verify(input)
             assertTrue(policy.slowStorage)
+            assertTrue(policy.allowRangeReserve)
+            assertFalse(policy.shouldFill())
             // The temporary file and its process-wide slot are already free before close.
             val next = Media()
             DiskReadAhead.open(next, size, directory(), pressured()) { true }.use { assertNotSame(next, it) }

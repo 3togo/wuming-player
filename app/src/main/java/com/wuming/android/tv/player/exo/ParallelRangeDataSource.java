@@ -820,7 +820,7 @@ final class ParallelRangeDataSource implements DataSource {
         boolean early = parts.size() - partIndex > parallelism / 2;
         long reserve = 0L;
         if (early) {
-            if (diskPolicy == null || diskPolicy.getActivated() || !canReadAhead()
+            if (diskPolicy == null || !diskPolicy.getAllowRangeReserve() || !canReadAhead()
                     || isStartupRange(position)) return;
             reserve = health.rangeReserveBytes(SystemClock.elapsedRealtime(), windowBytes,
                     parallelism, maximumWindowBytes);

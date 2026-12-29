@@ -22,8 +22,12 @@ class DiskReadAheadPolicy(
     private var ioNanos = 0L
     @Volatile var activated = false
         private set
-    var slowStorage = false
+    @Volatile var slowStorage = false
         private set
+
+    // Activation stays latched to avoid a second burst. Once disk I/O has been
+    // abandoned, the ordinary memory reserve is the only protection left.
+    val allowRangeReserve: Boolean get() = !activated || slowStorage
 
     internal fun now() = clockMs.asLong
 
