@@ -83,6 +83,7 @@ def bundle(home, output):
                 # CPython records build-time compiler paths in this metadata module.
                 # Keep that metadata portable without editing runtime code or binaries.
                 if path.name.startswith('_sysconfigdata') and path.suffix == '.py':
+                    data = data.replace(str(android_sdk()).encode(), b'/build/sdk')
                     data = data.replace(str(ROOT).encode(), b'/build/source')
                     data = data.replace(str(Path.home()).encode(), b'/build/user')
                 z.writestr(entry, data)
@@ -133,6 +134,21 @@ def linux():
     (dest / 'runtime.json').write_text(json.dumps({'python': version, 'home': 'home', 'library': 'lib/libwuming_python.so'}))
 
 
+def android_sdk():
+    return Path(os.environ.get('ANDROID_HOME', Path.home() / 'Android/Sdk'))
+
+
+def android_environment():
+    # LLD computes the build ID before stripping. Exclude path-dependent debug
+    # data at compile time and map __FILE__ in assertions and diagnostics.
+    sdk = android_sdk()
+    flags = f'-g0 -ffile-prefix-map={ROOT}=/build/source -ffile-prefix-map={sdk}=/build/sdk'
+    return dict(os.environ, ANDROID_HOME=str(sdk), ANDROID_API_LEVEL='26',
+                # Same UTC date as the ZIP headers, including CPython's __DATE__ and __TIME__.
+                SOURCE_DATE_EPOCH='1767225600', TZ='UTC', PYTHONHASHSEED='0',
+                CACHE_DIR=str(WORK / 'downloads'), WUMING_NATIVE_FLAGS=flags)
+
+
 def android(abi, ndk):
     archive = WORK / f'Python-{VERSION}.tar.xz'
     if not archive.exists():
@@ -144,18 +160,32 @@ def android(abi, ndk):
             raise RuntimeError('CPython archive checksum mismatch')
     else:
         raise RuntimeError('Missing CPython source checksum lock')
-    source = WORK / f'Python-{VERSION}'
+    # Never mix objects built with different recipes, toolchains or dependency pins.
+    recipe = hashlib.sha256(ndk.encode())
+    for path in (Path(__file__), lock, lock.with_name('build-packages.py'), lock.with_name('requirements.txt')):
+        recipe.update(path.read_bytes())
+    build = WORK / 'cross' / recipe.hexdigest()[:16]
+    build.mkdir(parents=True, exist_ok=True)
+    source = build / f'Python-{VERSION}'
     if not source.exists():
-        with tarfile.open(archive) as t: t.extractall(WORK, filter='data')
+        with tarfile.open(archive) as t: t.extractall(build, filter='data')
     env_script = source / 'Android/android-env.sh'
     text = env_script.read_text()
     import re
     text = re.sub(r'^ndk_version=.*$', 'ndk_version=' + ndk, text, flags=re.M)
+    # CPython resets CFLAGS here. Apply the same maps to its modules and
+    # extensions built separately by build-packages.py.
+    marker = 'export CXXFLAGS="$CFLAGS"'
+    flags = 'CFLAGS="$CFLAGS $WUMING_NATIVE_FLAGS"'
+    if marker not in text:
+        raise RuntimeError('Unknown CPython Android compiler configuration')
+    if flags not in text:
+        text = text.replace(marker, flags + '\n' + marker)
     env_script.write_text(text)
     build_script = source / 'Android/android.py'
     text = build_script.read_text().replace('str(os.cpu_count())', 'str(min(8, os.cpu_count() or 1))')
     build_script.write_text(text)
-    env = dict(os.environ, ANDROID_HOME=os.environ.get('ANDROID_HOME', str(Path.home() / 'Android/Sdk')), ANDROID_API_LEVEL='26')
+    env = android_environment()
     runner = [sys.executable, str(build_script)]
     if not (source / 'cross-build/build/python').exists():
         run(*runner, 'configure-build', env=env)
@@ -163,7 +193,7 @@ def android(abi, ndk):
     host = HOSTS[abi]
     prefix = source / f'cross-build/{host}/prefix'
     dependencies = json.loads(lock.read_text())['androidDependencies']
-    cache = source / 'cross-build/downloads'
+    cache = Path(env['CACHE_DIR'])
     cache.mkdir(parents=True, exist_ok=True)
     for name, info in dependencies.items():
         if not name.endswith('-' + host + '.tar.gz'): continue
@@ -178,6 +208,8 @@ def android(abi, ndk):
     run(sys.executable, ROOT / 'scripts/python-runtime/build-packages.py', '--source', source, '--host', host, env=env)
     dest = WORK / 'android' / abi
     home = dest / 'home'
+    if home.exists():
+        shutil.rmtree(home)
     copy_tree(prefix / 'lib/python3.13', home / 'lib/python3.13')
     shutil.copy2(source / 'LICENSE', home / 'CPYTHON-LICENSE.txt')
     jni = dest / 'jniLibs' / ABIS[abi]
@@ -192,9 +224,9 @@ def android(abi, ndk):
     tool = sdk / 'ndk' / ndk / 'toolchains/llvm/prebuilt/linux-x86_64/bin'
     triple = 'armv7a-linux-androideabi' if abi == 'armeabi_v7a' else host
     run(tool / (triple + '26-clang'), '-std=c11', '-shared', '-fPIC', '-O2', '-Wall', '-Wextra', '-Werror',
-        *jni_includes(), '-I' + str(prefix / 'include/python3.13'), ROOT / 'native/python-runtime/bridge.c',
+        *env['WUMING_NATIVE_FLAGS'].split(), *jni_includes(), '-I' + str(prefix / 'include/python3.13'), ROOT / 'native/python-runtime/bridge.c',
         '-L' + str(prefix / 'lib'), '-lpython3.13', '-ldl', '-Wl,-z,max-page-size=16384', '-Wl,--no-undefined',
-        '-o', jni / 'libwuming_python.so')
+        '-o', jni / 'libwuming_python.so', env=env)
     for binary in [*jni.glob('*.so'), *home.rglob('*.so')]:
         run(tool / 'llvm-strip', '--strip-unneeded', binary)
     bundle(home, dest / 'assets/python')

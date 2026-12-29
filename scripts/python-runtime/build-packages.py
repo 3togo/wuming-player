@@ -56,7 +56,7 @@ def main():
     marker = target / '.wuming-requirements'
     policy = hashlib.sha256((requirements + Path(__file__).read_text()).encode()).hexdigest()
     if marker.exists() and marker.read_text() == policy: return
-    work = WORK / 'packages' / args.host
+    work = args.source.parent / 'packages' / args.host
     work.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ, HOST=args.host, PREFIX=str(prefix))
     script = args.source / 'Android/android-env.sh'
@@ -72,16 +72,19 @@ def main():
     # PIP_INDEX_URL (and pip config) decides the index; a regional mirror may be required.
     run(sys.executable, '-m', 'pip', 'install', '--no-deps', '--only-binary=:all:', '--platform', 'any',
         '--python-version', '3.13', '--upgrade', '--retries', '3', '--timeout', '60', '--target', target, *pure)
+    (WORK / 'package-sources').mkdir(exist_ok=True)
     native_prefix = work / 'native'
     native_prefix.mkdir(exist_ok=True)
     for name, version, options in [
-        ('libxml2', '2.13.8', ['--without-python', '--without-lzma', '--without-iconv', '--without-zlib']),
+        # libxml2 embeds sysconfdir in its default catalog URI. The staging
+        # prefix belongs to the build host and is never present on Android.
+        ('libxml2', '2.13.8', ['--sysconfdir=/etc', '--without-python', '--without-lzma', '--without-iconv', '--without-zlib']),
         ('libxslt', '1.1.43', ['--without-python', '--without-crypto', '--with-libxml-prefix=' + str(native_prefix)]),
     ]:
         if (native_prefix / 'lib' / ('libxml2.a' if name == 'libxml2' else 'libxslt.a')).exists(): continue
-        archive = work / f'{name}-{version}.tar.xz'
+        archive = WORK / 'package-sources' / f'{name}-{version}.tar.xz'
         base = f'https://download.gnome.org/sources/{name}/{version.rsplit(".", 1)[0]}'
-        checksum = work / f'{name}-{version}.sha256sum'
+        checksum = archive.parent / f'{name}-{version}.sha256sum'
         download(f'{base}/{name}-{version}.sha256sum', checksum)
         expected = next(line.split()[0] for line in checksum.read_text().splitlines() if line.endswith(archive.name))
         download(f'{base}/{archive.name}', archive, expected)

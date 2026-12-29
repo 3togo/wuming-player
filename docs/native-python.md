@@ -4,7 +4,7 @@ TV's active Python path no longer uses Chaquopy. `libwuming_python.so` embeds CP
 
 ## Architecture and behavior
 
-`libraries/runtime-core` owns provider lifecycle, the JNI declaration, Python method dispatch, module/cache identities and the shared catalogue adapter. `native/python-runtime/bridge.c` owns CPython initialization, GIL acquisition and byte-array transport. Android supplies asset extraction, source transport and a CatVod Spider adapter; desktop supplies resource loading, runtime location and a revocable loopback proxy.
+`libraries/python-runtime` owns provider lifecycle, the JNI declaration, Python method dispatch, module/cache identities and the shared catalogue adapter. `native/python-runtime/bridge.c` owns CPython initialization, GIL acquisition and byte-array transport. Android supplies asset extraction, source transport and a CatVod Spider adapter; desktop supplies resource loading, runtime location and a revocable loopback proxy.
 
 The interpreter starts on the first provider call. It is process-owned and deliberately never finalized/restarted: native Python extensions may retain global state. Each provider instance has its own module namespace; sibling dependencies loaded through `getDependence`, relative imports or `loadModule` stay in that namespace. Third-party Python packages remain shared interpreter modules. Host source identities and cache directories use the package-scoped key while the provider receives its original `siteKey`.
 
@@ -29,7 +29,7 @@ Prerequisites: Linux C compiler, Python development headers and pip, JDK 17 head
 python3 scripts/python-runtime/prepare.py --android all
 python3 scripts/python-runtime/verify-artifacts.py
 python3 -m unittest discover -s scripts/python-runtime/tests -t scripts/python-runtime/tests -v
-./gradlew-safe :libraries:runtime-core:test
+./gradlew-safe :libraries:python-runtime:test
 ./gradlew-safe :desktop:test --tests '*DesktopPythonRuntimeTest'
 ./gradlew-safe :desktop:installDist
 python3 scripts/python-runtime/tests/verify_distribution.py
@@ -38,6 +38,35 @@ python3 scripts/python-runtime/tests/verify_distribution.py
 Android asset-merge tasks depend on preparing the selected ABI; Gradle configuration itself does not run installers. The default is `nativePythonEnabled=true`. `-PnativePythonEnabled=false` omits Android runtime binaries/assets for builds that do not need Python; it does not reactivate Chaquopy. Desktop run/distribution tasks prepare and include the Linux runtime. For a separately staged desktop runtime, use `WUMING_PYTHON_RUNTIME` or the `wuming.python.runtime` JVM property.
 
 Android bundles live under `build/python-native/android/<flavor-abi>/`: `jniLibs/<android-abi>/` holds shared runtime libraries and `assets/python/runtime.zip` holds the standard library, extensions and bridge. A checksum manifest controls extraction into immutable app-private `files/python-runtime/<sha256>` directories. Old runtime versions are retained; no automatic pruning is implemented. Provider data is stored under `files/python-providers`. Desktop data uses `$XDG_DATA_HOME/wuming/python-providers` or `~/.local/share/wuming/python-providers`.
+
+## Reproducing the Android runtime
+
+With the same pinned inputs and Linux toolchain, rebuilding in another checkout
+should produce the same packaged Python assets and JNI libraries. This lets the
+incremental updater reuse unchanged ZIP entries. The first release after changing
+the recipe still needs to transfer the new runtime.
+
+The Android build fixes compiler timestamps to the ZIP epoch used here
+(2026-01-01 UTC), maps source and SDK paths, and excludes debug data before
+the linker computes build IDs. The target libxml2 catalog path uses
+`/etc/xml/catalog`. Python
+hash ordering is fixed only for the build processes. The deployed interpreter
+keeps its normal runtime settings.
+
+Build both ABIs in two fresh checkouts of the same revision using
+`python3 scripts/python-runtime/prepare.py --android all`. Compare them from
+the first checkout with the following command.
+
+```sh
+python3 scripts/python-runtime/verify-artifacts.py --compare /path/to/second/checkout
+```
+
+Use separate build directories. Source downloads can be reused. The CPython
+and extension object cache includes the NDK revision, recipes and dependency
+pins in its key. Changing the host toolchain calls for a fresh build.
+The comparison covers the packaged files, including the compressed runtime
+and checksum manifest. It does not establish identical whole APKs or Linux
+desktop distributions.
 
 ## Compatibility limits
 

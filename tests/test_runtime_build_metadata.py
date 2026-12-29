@@ -1,5 +1,6 @@
 """Built runtime archives must not expose the builder's personal metadata paths."""
 import importlib.util
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -38,3 +39,23 @@ class RuntimeBuildMetadataTest(unittest.TestCase):
                 self.assertIn("/build/source/source", metadata)
                 self.assertEqual(original, archive.read("lib/python3.13/ordinary_fixture.py").decode())
                 self.assertEqual(b"Fixture notice", archive.read("licenses/fixture.txt"))
+
+    def test_bundle_ignores_checkout_path_and_input_mtime(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            outputs = []
+            for name in ('a', 'different-length'):
+                root = Path(temporary) / name
+                (root / 'libraries/python-runtime/src/main/python').mkdir(parents=True)
+                (root / 'scripts/python-runtime/licenses').mkdir(parents=True)
+                (root / 'scripts/python-runtime/requirements.txt').write_text('fixture==1\n')
+                home = root / 'home'
+                home.mkdir()
+                config = home / '_sysconfigdata__android_fixture.py'
+                sdk = Path(temporary) / f'sdk-{name}'
+                config.write_text(f"build_time_vars = {{'CC': '{sdk}/clang', 'CFLAGS': '-ffile-prefix-map={root}=/build/source'}}\n")
+                os.utime(config, (len(name), len(name)))
+                output = root / 'archive'
+                with patch.object(runtime, 'ROOT', root), patch.dict(os.environ, ANDROID_HOME=str(sdk)):
+                    runtime.bundle(home, output)
+                outputs.append([(output / file).read_bytes() for file in ('runtime.zip', 'runtime.json')])
+            self.assertEqual(*outputs)

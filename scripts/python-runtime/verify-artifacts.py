@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Offline ELF and packaged-runtime validation. Does not claim Android execution."""
+import argparse
 import hashlib
 import json
 from pathlib import Path
@@ -9,6 +10,15 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
 SYSTEM = {'libc.so','libm.so','libdl.so','liblog.so','libz.so','libandroid.so'}
+
+def packaged_files(root):
+    return {path.relative_to(root): hashlib.sha256(path.read_bytes()).hexdigest()
+            for folder in ('assets', 'jniLibs') for path in (root / folder).rglob('*') if path.is_file()}
+
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--compare', type=Path, help='Check packaged bytes against a second checkout built for both ABIs')
+args = parser.parse_args()
 report = {}
 for abi, arch in [('arm64_v8a', 'AArch64'), ('armeabi_v7a', 'ARM')]:
     root = ROOT / 'build/python-native/android' / abi
@@ -42,4 +52,13 @@ for abi, arch in [('arm64_v8a', 'AArch64'), ('armeabi_v7a', 'ARM')]:
     report[abi] = {'jniLibraries': len(libraries), 'nativeExtensions': len(extensions), 'runtimeZipBytes': archive.stat().st_size,
                    'jniLibraryBytes': sum(p.stat().st_size for p in libraries), 'sha256': manifest['sha256'],
                    'elfArchitectureDependenciesAnd16KiBAlignment': 'passed', 'deviceExecution': 'not tested'}
+    if args.compare:
+        other = (args.compare / root.relative_to(ROOT)).resolve()
+        if root.samefile(other):
+            raise ValueError('Comparison requires an independent runtime build')
+        first, second = packaged_files(root), packaged_files(other)
+        changed = sorted(str(name) for name in first.keys() | second.keys() if first.get(name) != second.get(name))
+        if changed:
+            raise ValueError(f'{abi} runtime differs: {", ".join(changed)}')
+        report[abi]['identicalPackagedFiles'] = len(first)
 print(json.dumps(report, indent=2))
