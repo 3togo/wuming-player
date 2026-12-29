@@ -1,17 +1,19 @@
 #!/usr/bin/env python3
-"""Build signed debug APKs and publish the Gitee feed after verifying every download."""
+"""Publish debug APKs or mirror a verified TV preview to Gitee."""
 import argparse
 import copy
 import base64
 import fcntl
 import hashlib
 import importlib.util
+import io
 import json
 import os
 from pathlib import Path
 import re
 import subprocess
 import sys
+import tempfile
 
 import requests
 
@@ -39,9 +41,20 @@ def load_token(token_file=None):
     return token
 
 
+class AttachmentAdapter(requests.adapters.HTTPAdapter):
+    def send(self, request, **kwargs):
+        # Bound each socket write while retaining multipart length and boundary.
+        if request.method == 'POST' and request.url.endswith('/attach_files') and isinstance(request.body, bytes):
+            request.body = io.BytesIO(request.body)
+            # requests applies its connection timeout to socket writes too.
+            kwargs['timeout'] = (600, 300)
+        return super().send(request, **kwargs)
+
+
 class Gitee:
     def __init__(self, token):
         self.session = requests.Session()
+        self.session.mount(f'https://gitee.com/api/v5/repos/{REPOSITORY}/releases/', AttachmentAdapter())
         self.session.headers['Authorization'] = 'Bearer ' + token
 
     def api(self, path='', method='GET', **kwargs):
@@ -63,10 +76,13 @@ class Gitee:
         return response.json() if response.content else None
 
     def releases(self):
+        return self.pages('/releases')
+
+    def pages(self, path):
         result = []
         page = 1
         while True:
-            batch = self.api(f'/releases?per_page=100&page={page}')
+            batch = self.api(f'{path}?per_page=100&page={page}')
             result.extend(batch)
             if len(batch) < 100:
                 return result
@@ -75,6 +91,70 @@ class Gitee:
     def feed(self):
         file = self.api(f'/contents/channels/debug.json?ref={BRANCH}')
         return file, json.loads(base64.b64decode(file['content']))
+
+
+TV_TAG = re.compile(r'v\d+(?:\.\d+)+-player-preview\.(\d+)')
+
+
+def retention_candidates(releases, live_code, protected_urls, incoming=None):
+    """Keep two builds at rest, or the latest completed build before a new upload."""
+    if incoming is not None and incoming < live_code:
+        raise ValueError('Cannot mirror an older build')
+    eligible = []
+    complete = set()
+    for release in releases:
+        tag = release['tag_name']
+        match = re.fullmatch(r'testing-(\d+)-debug-[0-9a-f]+', tag)
+        if not match and release.get('prerelease'):
+            match = TV_TAG.fullmatch(tag)
+        if not match or release.get('draft'):
+            continue
+        code = int(match[1])
+        if code > live_code:
+            if incoming is not None and code != incoming and any(
+                    a['name'].endswith(('.apk', '.wmd')) for a in release['assets']):
+                raise ValueError('Unexpected newer build on Gitee. Review before cleanup.')
+            continue
+        for asset in release['assets']:
+            if asset['name'].endswith('.apk'):
+                complete.add(code)
+            if asset['name'].endswith(('.apk', '.wmd')):
+                eligible.append((code, release, asset))
+    count = 1 if incoming is not None and incoming > live_code else 2
+    keep = set(sorted(complete, reverse=True)[:count])
+    keep.add(live_code)
+    return [(release, asset) for code, release, asset in eligible
+            if code not in keep and asset.get('browser_download_url') not in protected_urls]
+
+
+def feed_urls(feed):
+    urls = set()
+    for row in feed['artifacts']:
+        for item in (row, row.get('delta')):
+            if item:
+                urls.update([item['url'], *item.get('mirrors', [])])
+    return urls
+
+
+def prune_builds(client, releases, feed, incoming=None, *, dry_run=False, protected=()):
+    urls = feed_urls(feed).union(protected)
+    candidates = retention_candidates(releases, feed['code'], urls, incoming)
+    # Gitee omits attachment IDs from release listings. Resolve every ID first.
+    attachments = {}
+    plan = []
+    for release, asset in candidates:
+        rid = int(release['id'])
+        if rid not in attachments:
+            attachments[rid] = client.pages(f'/releases/{rid}/attach_files')
+        matches = [a for a in attachments[rid] if a['name'] == asset['name']]
+        if len(matches) != 1:
+            raise ValueError('Cannot identify obsolete Gitee attachment unambiguously')
+        path = f'/releases/{rid}/attach_files/{int(matches[0]["id"])}'
+        plan.append((path, release['tag_name'], asset['name']))
+    for path, tag, name in plan:
+        if not dry_run:
+            client.api(path, 'DELETE')
+        print('Would remove' if dry_run else 'Removed', tag, name, flush=True)
 
 
 def choose_version(local, releases, feed, requested=None):
@@ -103,6 +183,15 @@ def verify_download(url, apk, expected):
         raise ValueError(f'{apk.name}: remote APK checksum or size mismatch; feed unchanged')
 
 
+def ensure_attachment(client, release, names, path, metadata):
+    if path.name not in names:
+        mime = 'application/octet-stream' if path.suffix == '.wmd' else 'application/vnd.android.package-archive'
+        with path.open('rb') as stream:
+            client.api(f'/releases/{int(release["id"])}/attach_files', 'POST',
+                       files={'file': (path.name, stream, mime)})
+    verify_download(metadata['url'], path, metadata['sha256'])
+
+
 def publish(client, policy, channels, advance_feed=True):
     channels = copy.deepcopy(channels)
     tag, manifest, paths = channels['debug']
@@ -114,30 +203,22 @@ def publish(client, policy, channels, advance_feed=True):
     original, old = client.feed()
     common.restore_delta_fields(old, manifest)
     common.validate_advance(old, manifest)
-    release = next((r for r in client.releases() if r['tag_name'] == tag), None)
+    releases = client.releases()
+    release = next((r for r in releases if r['tag_name'] == tag), None)
+    if release and not release['prerelease']:
+        raise ValueError('Expected a testing prerelease')
+    prune_builds(client, releases, old, manifest['code'])
     if release is None:
         release = client.api('/releases', 'POST', json=dict(
             tag_name=tag, name=tag, body='Testing build', prerelease=True, target_commitish=BRANCH))
-    if not release['prerelease']:
-        raise ValueError('Expected a testing prerelease')
     names = {a['name'] for a in release['assets']}
     for index, (apk, artifact) in enumerate(zip(paths, manifest['artifacts']), 1):
-        if apk.name not in names:
-            print(f'Uploading [{index}/6]: {apk.name}', flush=True)
-            with apk.open('rb') as stream:
-                client.api(f'/releases/{release["id"]}/attach_files', 'POST',
-                           files={'file': (apk.name, stream, 'application/vnd.android.package-archive')})
-        else:
-            print(f'Verifying existing [{index}/6]: {apk.name}', flush=True)
-        verify_download(artifact['url'], apk, artifact['sha256'])
+        ensure_attachment(client, release, names, apk, artifact)
         print(f'Verified [{index}/6]: {apk.name}', flush=True)
+
     def upload_patch(prefix, patch, metadata):
-        if patch.name not in names:
-            with patch.open('rb') as stream:
-                client.api(f'/releases/{release["id"]}/attach_files', 'POST',
-                           files={'file': (patch.name, stream, 'application/octet-stream')})
         url = prefix + tag + '/' + patch.name
-        verify_download(url, patch, metadata['sha256'])
+        ensure_attachment(client, release, names, patch, dict(metadata, url=url))
         return url
 
     common.stage_deltas(old, manifest, paths, [f'https://gitee.com/{REPOSITORY}/releases/download/'], upload_patch)
@@ -158,22 +239,103 @@ def publish(client, policy, channels, advance_feed=True):
     return commit_feed
 
 
+TV_BRANCH = 'catalog-testing'
+TV_PATH = '/contents/channels/verification.json'
+
+
+def tv_state(client):
+    row = client.api(f'{TV_PATH}?ref={TV_BRANCH}')
+    return row['sha'], json.loads(base64.b64decode(row['content']))
+
+
+def mirror_tv(client, directory, dry_run=False):
+    """Mirror the published TV feed without creating another GitHub version."""
+    _, source = common.tv_feed()
+    original, old = tv_state(client)
+    manifest = copy.deepcopy(source)
+    common.validate_tv_feed(old)
+    common.validate_tv_feed(manifest)
+    artifact, = manifest['artifacts']
+    code = manifest['code']
+    tag = artifact['url'].split('/')[-2]
+    match = TV_TAG.fullmatch(tag)
+    if not match or int(match[1]) != code or not 0 < old['code'] <= code:
+        raise ValueError('Unexpected TV preview tag')
+    prefix = f'https://gitee.com/{REPOSITORY}/releases/download/{tag}/'
+    files = []
+    for meta in [artifact] + ([artifact['delta']] if 'delta' in artifact else []):
+        name = meta['url'].split('/')[-1]
+        suffix = '.apk' if meta is artifact else '.wmd'
+        urls = [meta['url'], *meta.get('mirrors', [])]
+        allowed = {common.github_prefix(repo) + tag + '/' + name for repo in common.PUBLIC_REPOSITORIES}
+        if ('..' in name or not re.fullmatch(r'[\w.-]+', name) or not name.endswith(suffix)
+                or not set(urls) <= allowed or len(set(urls)) != len(urls)):
+            raise ValueError('Unexpected TV artifact URL')
+        path = directory / name
+        for url in urls:
+            try:
+                common.download_checked(url, path, meta['sha256'], meta['size'])
+                break
+            except (OSError, ValueError, subprocess.CalledProcessError):
+                if url == urls[-1]:
+                    raise
+        if path.stat().st_size != meta['size']:
+            raise ValueError('TV attachment mismatch')
+        # UpdateManifest permits three APK URLs and two patch URLs in total.
+        meta.update(url=prefix + name, mirrors=urls[:2 if meta is artifact else 1])
+        files.append((path, meta))
+    common.validate_advance(old, manifest)
+    releases = client.releases()
+    release = next((r for r in releases if r['tag_name'] == tag), None)
+    if release and not release['prerelease']:
+        raise ValueError('Expected TV prerelease')
+    if tv_state(client) != (original, old):
+        raise ValueError('TV feed changed before cleanup')
+    live_url = old['artifacts'][0]['url']
+    if not any((m := TV_TAG.fullmatch(r['tag_name'])) and int(m[1]) == old['code']
+               and any(a.get('browser_download_url') == live_url for a in r['assets']) for r in releases):
+        raise ValueError('Live TV APK is missing')
+    prune_builds(client, releases, old, code, dry_run=dry_run)
+    if dry_run:
+        print(f'Validated TV build {code}. No Gitee changes made.')
+        return
+    if release is None:
+        release = client.api('/releases', 'POST', json=dict(tag_name=tag, name=tag, prerelease=True,
+                             target_commitish=TV_BRANCH, body='ARM32 TV testing release'))
+    names = {a['name'] for a in release['assets']}
+    for path, meta in files:
+        ensure_attachment(client, release, names, path, meta)
+    if old != manifest:
+        if tv_state(client) != (original, old) or common.tv_feed()[1] != source:
+            raise ValueError('TV feed changed during upload')
+        content = base64.b64encode((json.dumps(manifest, ensure_ascii=False, indent=2) + '\n').encode()).decode()
+        client.api(TV_PATH, 'PUT', json=dict(branch=TV_BRANCH, sha=original, content=content,
+                                            message=f'Publish TV verification build {code}'))
+    if tv_state(client)[1] != manifest:
+        raise ValueError('Gitee TV verification feed mismatch')
+    print(f'Verified Gitee TV build {code}')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--tv-preview', action='store_true', help='Mirror the latest GitHub TV preview with two-build retention')
     parser.add_argument('--version', type=int, help='Require this exact next version')
     parser.add_argument('--resume', action='store_true', help='Reuse validated APKs without rebuilding')
-    parser.add_argument('--dry-run', action='store_true', help='Validate local APKs without network access')
+    parser.add_argument('--dry-run', action='store_true', help='Validate local debug APKs offline or preview TV cleanup with read-only network access')
     parser.add_argument('--token-file', type=Path, help='Override the home-relative Gitee token file')
     args = parser.parse_args()
     lock_dir = ROOT / 'build'
     lock_dir.mkdir(exist_ok=True)
-    with (lock_dir / '.apk-upload.lock').open('a') as lock:
+    if args.tv_preview and (args.resume or args.version is not None):
+        parser.error('TV mirroring always uses the published GitHub version')
+    lock_name = '.tv-mirror.lock' if args.tv_preview else '.apk-upload.lock'
+    with (lock_dir / lock_name).open('a') as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             raise ValueError('Another APK upload is running in this checkout')
         marker = lock_dir / '.gitee-debug-built.json'
-        if args.dry_run:
+        if args.dry_run and not args.tv_preview:
             common.prepare(ROOT, ('debug',))
             print('Validated all six local debug APKs.')
             return
@@ -183,6 +345,10 @@ def main():
         client = Gitee(token)
         if client.api()['private']:
             raise ValueError('Update repository must be public')
+        if args.tv_preview:
+            with tempfile.TemporaryDirectory() as directory:
+                mirror_tv(client, Path(directory), args.dry_run)
+            return
         policy = json.loads((ROOT / 'updates.json').read_text())
         if marker.exists():
             state = json.loads(marker.read_text())

@@ -495,11 +495,15 @@ def tv_feed():
     return item['sha'], json.loads(base64.b64decode(item['content']))
 
 
+def validate_tv_feed(feed):
+    if (feed['channel'] != 'verification' or feed['schema'] != 1 or len(feed['artifacts']) != 1 or
+            any(feed['artifacts'][0].get(k) != v for k, v in TV_ID.items())):
+        raise ValueError('Expected the dedicated ARM32 TV testing feed')
+
+
 def tv_preview(root, publish_live):
     sha, old = tv_feed()
-    if (old['channel'] != 'verification' or old['schema'] != 1 or len(old['artifacts']) != 1 or
-            any(old['artifacts'][0].get(k) != v for k, v in TV_ID.items())):
-        raise ValueError('Expected the dedicated ARM32 TV testing feed')
+    validate_tv_feed(old)
     policy = json.loads((root / 'updates.json').read_text())
     if policy['repository'] != PUBLIC_REPOSITORIES[0] or (root / 'edition.json').exists():
         raise ValueError('Use the public player checkout without private extensions')
@@ -569,6 +573,8 @@ def tv_preview(root, publish_live):
         raise ValueError('Live feed differs after publication. Check before retrying.')
     (output / 'published.json').write_bytes(data)
     print(f'Published and verified {tag}')
+    if os.environ.get('WUMING_GITEE_REPOSITORY'):
+        subprocess.run([sys.executable, str(ROOT / 'scripts/publish-gitee-updates.py'), '--tv-preview'], check=True)
 
 
 if __name__ == '__main__':

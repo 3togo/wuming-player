@@ -315,7 +315,7 @@ Gitee returned HTTP 400 after two 654 assets with the explicit reason that the
 repository's 1 GB attachment quota was exceeded. Feed publication remained
 blocked on the previous version. Error reporting now includes the scalar API
 reason with credentials redacted. The initial quota recovery used an explicitly approved backup and deletion of
-649. The subsequently authorized three-version retention policy below now
+649. The Gitee retention policy below now
 handles obsolete debug APK attachments automatically.
 
 Two additional device tests used the actual public 654 APK URLs (not fixture
@@ -349,28 +349,24 @@ Temporary test fixtures were removed and the original plugged-in awake setting
 (`15`) restored. This validates this device/network, not worldwide availability.
 
 
-### Three-version debug APK retention
+### Gitee keeps two builds. GitHub keeps every release.
 
-`scripts/upload-debug-apks.sh` publishes to both GitHub and Gitee and then automatically
-keeps the latest three APK-bearing debug version codes on each host. Cleanup
-runs only after both feeds commit successfully; it refuses to run while their
-version codes disagree and never removes a live feed's referenced APK. Older
-APK attachments are deleted, while tags/release metadata remain for monotonic
-version allocation. Release-channel APKs, drafts, future uploads and unrelated
-attachments are outside this debug script's retention scope.
+Before uploading a new build to Gitee, keep the latest published APKs and
+their incremental patches. Remove older build attachments first so the new APK
+will fit within the storage quota. For example, if Gitee has builds 675 and 693,
+remove 675 before uploading 694. After verification Gitee has 693 and 694.
+A failed upload leaves the previous live build available. Retrying the same
+published build keeps both versions. Empty releases do not count as builds.
 
-To retry cleanup without building or uploading a new version, use
-`bash scripts/upload-debug-apks.sh --cleanup-only`. Cleanup is repeatable after a partial
-failure. `--dry-run` remains local validation only and never deletes anything.
-The user explicitly authorized keeping only the last three versions on both
-hosts; recurring retention does not require another approval or local backups.
+Cleanup targets APK and WMD attachments on recognized player preview and
+debug tags. It preserves release records, tags, source archives, other files,
+drafts and stable releases. It never deletes GitHub assets. If a newer upload
+is in progress, check the release and feed before retrying.
 
-Initial retention removed 20 obsolete GitHub debug APKs and six Gitee 650 APKs.
-GitHub retains 654/649/648; Gitee retains 654/653/652. A second cleanup removed
-zero assets. All 30 publisher tests passed. Historical Gitee debug releases can
-have `prerelease=false`, so retention identifies the channel by its exact
-`testing-<code>-debug-<stamp>` tag rather than the prerelease presentation flag.
-
+For the six-variant debug publisher, `bash scripts/upload-debug-apks.sh --cleanup-only`
+checks both debug feeds and applies the two-build rule to Gitee without building.
+Historical debug tags use `testing-<code>-debug-<stamp>` even when the prerelease
+flag is absent.
 
 GitHub upload concurrency validation: all 33 publisher tests passed, including a
 synchronized transfer test proving three overlapping uploads, resume skipping,
@@ -403,7 +399,23 @@ The publisher chooses the next code above both the dedicated testing feed
 and the local version. It verifies both full downloads on GitHub, then publishes
 the patch and includes only verified patch URLs. It updates only
 `TV-updates` on `release/catalog-testing` with a guarded write and reads it
-back. The broader verification feed, Gitee and production stay unchanged.
+back. Production stays unchanged.
+
+Set `WUMING_GITEE_REPOSITORY` to the Gitee owner/repository for automatic
+mirroring after the GitHub publication. With this variable unset the command
+only publishes to GitHub. Use the existing token at
+`~/.config/gitee/TV-updates/token.txt`. The mirror downloads the published
+files, verifies their sizes and hashes, cleans up Gitee, uploads missing files
+and checks the public downloads before advancing the Gitee verification feed.
+
+If Gitee fails after GitHub succeeds, retry the same version with the commands
+below. The first command uses read-only network requests to preview cleanup.
+The second mirrors the current GitHub build without incrementing the version.
+
+```sh
+python3 scripts/publish-gitee-updates.py --tv-preview --dry-run
+python3 scripts/publish-gitee-updates.py --tv-preview
+```
 
 Normal complete debug and release publications also generate patches automatically
 for each matching APK. Each publisher uses its own live feed. A partial upload

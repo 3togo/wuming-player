@@ -17,6 +17,9 @@ spec.loader.exec_module(pub)
 
 class PreviewTest(unittest.TestCase):
     def setUp(self):
+        env = patch.dict(os.environ, {'WUMING_GITEE_REPOSITORY': ''})
+        env.start()
+        self.addCleanup(env.stop)
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
@@ -86,7 +89,16 @@ class PreviewTest(unittest.TestCase):
                 patch.object(pub, 'inspect', return_value=(687, '6.4.5-preview.1(20261229aaaa)', True)), \
                 patch.object(subprocess, 'run') as gradle:
             pub.tv_preview(self.root, live)
-            self.assertIn('-PwumingUploadVersionCode=687', gradle.call_args.args[0])
+            self.assertIn('-PwumingUploadVersionCode=687', gradle.call_args_list[0].args[0])
+            return gradle.call_args_list
+
+    def test_configured_gitee_mirror_runs_after_github_publication(self):
+        with patch.dict(os.environ, {'WUMING_GITEE_REPOSITORY': 'fixture/updates'}):
+            build, mirror = self.publish()
+        self.assertTrue(mirror.args[0][1].endswith('/publish-gitee-updates.py'))
+        self.assertEqual('--tv-preview', mirror.args[0][2])
+        self.assertTrue(mirror.kwargs['check'])
+        self.assertEqual(687, self.live['code'])
 
     def test_full_downloads_then_patches_then_feed(self):
         self.publish()
