@@ -153,7 +153,7 @@ public class MobileTypeFragment extends BaseFragment implements CustomScroller.C
     }
 
     private void setStyle(Style style) {
-        mBinding.recycler.setAdapter(mAdapter = new VodAdapter(this, style, MobileProduct.getSpec(requireActivity(), style)));
+        mBinding.recycler.setAdapter(mAdapter = new VodAdapter(this, style, MobileProduct.getSpec(requireActivity(), style), isHome()));
         mBinding.recycler.setLayoutManager(style.isList() ? new LinearLayoutManager(requireActivity()) : new GridLayoutManager(getContext(), MobileProduct.getColumn(requireActivity(), style)));
         updateGridGeometry(style);
     }

@@ -374,7 +374,7 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
 
     private void addGrid(List<Vod> items, Style style) {
         List<ListRow> rows = new ArrayList<>();
-        VodPresenter presenter = new VodPresenter(this, style);
+        VodPresenter presenter = new VodPresenter(this, style, false, true);
         for (List<Vod> part : Lists.partition(items, LeanbackProduct.getColumn(style))) {
             ArrayObjectAdapter adapter = new ArrayObjectAdapter(presenter);
             adapter.addAll(0, part);

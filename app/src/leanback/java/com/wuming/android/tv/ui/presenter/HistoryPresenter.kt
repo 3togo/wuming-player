@@ -11,6 +11,7 @@ import com.wuming.android.tv.bean.History
 import com.wuming.android.tv.bean.VodShortName
 import com.wuming.android.tv.databinding.AdapterVodBinding
 import com.wuming.android.tv.utils.ImgUtil
+import com.wuming.android.tv.utils.bindHomeSiteBadge
 
 open class HistoryPresenter(
     private val listener: OnClickListener,
@@ -67,9 +68,8 @@ open class HistoryPresenter(
         val holder = viewHolder as ViewHolder
         setClickListener(holder.view, history)
         holder.binding.name.text = VodShortName.lookup(history.getVodName())
-        holder.binding.site.text = history.getSiteName()
+        holder.binding.site.bindHomeSiteBadge(history.getSiteName())
         holder.binding.remark.text = EpisodeShortName.lookup(history.getVodRemarks())
-        holder.binding.site.visibility = history.getSiteVisible()
         holder.binding.delete.visibility = if (!delete) View.GONE else View.VISIBLE
         holder.binding.remark.visibility = if (delete || same) View.GONE else View.VISIBLE
         ImgUtil.load(history.getVodName(), history.getVodPic(), holder.binding.image)

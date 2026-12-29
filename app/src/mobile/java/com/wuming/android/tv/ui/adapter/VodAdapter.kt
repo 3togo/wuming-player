@@ -19,6 +19,7 @@ open class VodAdapter(
     listener: OnClickListener,
     private val style: Style,
     private var size: IntArray,
+    private val home: Boolean,
 ) : BaseDiffAdapter<Vod, BaseVodHolder>() {
     private val listener: VodClickListener = listener
 
@@ -69,7 +70,7 @@ open class VodAdapter(
             }
 
             else -> {
-                MobileVodRectHolder(AdapterVodRectBinding.inflate(LayoutInflater.from(parent.context), parent, false), listener).size(size)
+                MobileVodRectHolder(AdapterVodRectBinding.inflate(LayoutInflater.from(parent.context), parent, false), listener, home).size(size)
             }
         }
 }

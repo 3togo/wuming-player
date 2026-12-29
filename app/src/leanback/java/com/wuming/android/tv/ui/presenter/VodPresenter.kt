@@ -25,6 +25,7 @@ open class VodPresenter
         private val listener: OnClickListener,
         private val style: Style = Style.rect(),
         private val search: Boolean = false,
+        private val home: Boolean = false,
     ) : Presenter() {
         private val size = if (search) LeanbackProduct.getSearchSpec(style) else LeanbackProduct.getSpec(style)
         private var keyword: String? = null
@@ -53,6 +54,7 @@ open class VodPresenter
                     LeanbackVodRectHolder(
                         AdapterVodRectBinding.inflate(LayoutInflater.from(parent.context), parent, false),
                         listener,
+                        home,
                     ).size(size).also {
                         it.setKeyword(keyword)
                     }
