@@ -33,12 +33,18 @@ public class ProviderParsingInstrumentedTest {
     public void xmlProviderResponseParsesCategoriesAndVideos() {
         String xml = "<rss><class><ty id=\"movie\">Movies</ty></class><list><video>"
                 + "<id>movie-1</id><name>Example Movie</name><pic>poster.jpg</pic><note>HD</note>"
+                + "<type>Movies</type><dl><dd flag=\"hls\"><![CDATA[One$https://example.test/1]]></dd></dl>"
                 + "</video></list></rss>";
 
         Result result = Result.fromXml(xml);
 
         assertEquals("movie", result.getTypes().get(0).getTypeId());
-        assertEquals("Example Movie", result.getList().get(0).getName());
+        assertEquals("Movies", result.getTypes().get(0).getTypeName());
+        Vod movie = result.getList().get(0);
+        assertEquals("Movies", movie.getTypeName());
+        assertEquals("hls", movie.getFlags().get(0).getFlag());
+        assertEquals("One$https://example.test/1", movie.getFlags().get(0).getUrls());
+        assertEquals("Example Movie", movie.getName());
         assertEquals("HD", result.getList().get(0).getRemarks());
     }
 

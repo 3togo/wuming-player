@@ -246,6 +246,9 @@ public class VodFragment extends BaseFragment implements ConfigCallback, SiteCal
     }
 
     private void setAdapter(Result result) {
+        if (result.getList().isEmpty() && getHome().hasCollectionCategories()) {
+            Notify.show(R.string.collection_home_empty);
+        }
         mAdapter.addAll(mResult = result);
         mBinding.pager.getAdapter().notifyDataSetChanged();
         setFabVisible(0);

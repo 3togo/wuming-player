@@ -1,5 +1,6 @@
 package com.wuming.tv.core.maccms
 
+import com.wuming.tv.core.catalog.CatalogAccessException
 import com.wuming.tv.core.catalog.CatalogDetail
 import com.wuming.tv.core.catalog.CatalogHome
 import com.wuming.tv.core.catalog.CatalogItem
@@ -7,15 +8,17 @@ import com.wuming.tv.core.catalog.CatalogPage
 import com.wuming.tv.core.catalog.CatalogPlayback
 import com.wuming.tv.core.catalog.CatalogSource
 import com.wuming.tv.core.catalog.CatalogSourceExecutor
+import com.wuming.tv.core.catalog.CollectionRecommendations
 import com.wuming.tv.core.catalog.withConfiguredCategories
 import com.google.gson.Gson
 import com.google.gson.JsonParser
+import java.io.IOException
 import java.net.URI
 
 /**
  * Executes a TVBox `type` 0/1 collection site.
  *
- * The request contract mirrors Android's `SiteApi`: one HTTP GET per operation with `ac`,
+ * The request contract mirrors Android's `SiteApi`: HTTP GETs with `ac`,
  * `t`, `pg`, `ids` or `wd` query parameters, plus the optional site `extend` value. No
  * provider code runs, so this source is safe to enable without user approval.
  */
@@ -30,9 +33,22 @@ class MacCmsCatalogSourceExecutor(
 
     override fun home(): List<CatalogItem> = browseHome().items
 
-    override fun browseHome(): CatalogHome = MacCmsPayloadParser
-        .home(fetch(emptyMap()), spec.xml, source)
-        .withConfiguredCategories(spec.categories)
+    override fun browseHome(): CatalogHome {
+        val home = MacCmsPayloadParser.home(fetch(emptyMap()), spec.xml, source)
+            .withConfiguredCategories(spec.categories)
+        if (spec.categories.isEmpty()) return home
+        return home.copy(items = CollectionRecommendations.home(home.items, home.types, spec.categories) { id ->
+            // Do not run the regular category compatibility retry inside this bounded fallback.
+            try {
+                val payload = fetch(requestParams("t" to id, "pg" to "1"))
+                MacCmsPayloadParser.category(payload, spec.xml, source, 1).items
+            } catch (error: IllegalArgumentException) {
+                // Desktop transport and decoders use this for HTTP and malformed responses.
+                if (error is CatalogAccessException) throw error
+                throw IOException(error)
+            }
+        })
+    }
 
     override fun category(
         typeId: String,

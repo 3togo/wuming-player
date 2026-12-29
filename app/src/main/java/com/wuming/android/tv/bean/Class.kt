@@ -16,11 +16,11 @@ import java.util.Objects
 @Root(strict = false)
 class Class : Parcelable, Diffable<Class> {
 
-    @Attribute(name = "id", required = false)
+    @field:Attribute(name = "id", required = false)
     @SerializedName(value = "type_id", alternate = ["id"])
     private var typeId: String? = null
 
-    @Text
+    @field:Text
     @SerializedName(value = "type_name", alternate = ["name"])
     private var typeName: String? = null
 

@@ -22,6 +22,9 @@ import com.wuming.android.tv.cloud.opendrive.OpenDriveSpider;
 import com.wuming.tv.core.cache.ExpiringLruCache;
 import com.wuming.tv.core.cache.MemoryBudget;
 import com.wuming.tv.core.catalog.CatalogTypeSelectionPolicy;
+import com.wuming.tv.core.catalog.CatalogType;
+import com.wuming.tv.core.catalog.CollectionRecommendations;
+import com.wuming.android.tv.utils.AppLog;
 import com.wuming.tv.core.media.OpenDriveIdentityCodec;
 import com.wuming.tv.core.media.OpenDriveShadowProbe;
 import com.wuming.android.tv.media.AndroidMediaPipelineFactory;
@@ -39,7 +42,6 @@ import com.github.catvod.utils.Prefers;
 import com.github.catvod.utils.Util;
 
 import java.io.IOException;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -166,8 +168,17 @@ public class SiteApi {
                 String homeContent = responseBody != null ? responseBody.string() : "";
                 SpiderDebug.log("home", homeContent);
                 Result result = Result.fromType(site.getType(), homeContent);
-                fetchPic(site, result);
                 setTypes(site, result);
+                int received = result.getList().size();
+                boolean configured = site.hasCollectionCategories();
+                if (configured) {
+                    List<CatalogType> types = result.getTypes().stream()
+                            .map(type -> new CatalogType(type.getTypeId(), type.getTypeName(), false, List.of())).toList();
+                    result.setList(CollectionRecommendations.home(result.getList(), types, site.getCategories(),
+                            id -> firstCollectionPage(site, id)));
+                }
+                loadPictures(site, result, !configured);
+                AppLog.d("ProviderHome", "Received " + received + ", selected " + result.getList().size());
                 return VideoRankManager.apply(site.getKey(), result);
             }
         }
@@ -200,16 +211,33 @@ public class SiteApi {
             }
             return VideoRankManager.apply(site.getKey(), result);
         } else {
-            ArrayMap<String, String> params = new ArrayMap<>();
-            if (site.getType() == 1 && !extend.isEmpty()) params.put("f", App.gson().toJson(extend));
-            if (site.getType() == 4) params.put("ext", Util.base64(App.gson().toJson(extend), Util.URL_SAFE));
-            params.put("ac", ac(site.getType()));
-            params.put("t", tid);
-            params.put("pg", page);
-            String categoryContent = call(site, params);
-            SpiderDebug.log("category", categoryContent);
-            return VideoRankManager.apply(site.getKey(), Result.fromType(site.getType(), categoryContent));
+            String payload = collectionPayload(site, tid, page, extend);
+            SpiderDebug.log("category", payload);
+            return VideoRankManager.apply(site.getKey(), Result.fromType(site.getType(), payload));
         }
+    }
+
+    private static List<Vod> firstCollectionPage(Site site, String id) throws IOException {
+        try {
+            String payload = collectionPayload(site, id, "1", Map.of());
+            List<Vod> items = Result.fromType(site.getType(), payload).getList();
+            AppLog.d("ProviderHome", "First category page returned " + items.size());
+            return items;
+        } catch (IOException error) {
+            AppLog.w("ProviderHome", "Category lookup failed (" + error.getClass().getSimpleName() + ")");
+            throw error;
+        }
+    }
+
+    // Keep the caller's site snapshot even if the active configuration changes during loading.
+    private static String collectionPayload(Site site, String tid, String page, Map<String, String> extend) throws IOException {
+        ArrayMap<String, String> params = new ArrayMap<>();
+        if (site.getType() == 1 && !extend.isEmpty()) params.put("f", App.gson().toJson(extend));
+        if (site.getType() == 4) params.put("ext", Util.base64(App.gson().toJson(extend), Util.URL_SAFE));
+        params.put("ac", ac(site.getType()));
+        params.put("t", tid);
+        params.put("pg", page);
+        return call(site, params);
     }
 
     private static String categoryWithSeeds(Spider spider, String tid, String page, boolean filter, HashMap<String, String> extend, List<String> seeds) throws Exception {
@@ -513,7 +541,9 @@ public class SiteApi {
             if (hasPage) params.put("pg", page);
             String searchContent = call(site, params);
             SpiderDebug.log("search", searchContent);
-            Result result = fetchPic(site, Result.fromType(site.getType(), searchContent));
+            Result result = Result.fromType(site.getType(), searchContent);
+            // Search can enrich matches, but must never substitute a category page.
+            loadPictures(site, result, true);
             for (Vod vod : result.getList()) vod.setSite(site);
             return VideoRankManager.apply(site.getKey(), result);
         }
@@ -554,20 +584,29 @@ public class SiteApi {
         return result.getList().stream().anyMatch(vod -> LOGIN_ACTION.equals(vod.getAction()));
     }
 
-    @NonNull
-    public static Result fetchPic(@NonNull Site site, @NonNull Result result) throws Exception {
-        if (site.getType() > 2 || result.getList().isEmpty() || !result.getVod().getPic().isEmpty()) return result;
-        ArrayList<String> ids = new ArrayList<>();
-        boolean empty = site.getCategories().isEmpty();
-        for (Vod item : result.getList()) if (empty || site.getCategories().contains(item.getTypeName())) ids.add(item.getId());
-        if (ids.isEmpty()) return result.clear();
+    private static void loadPictures(Site site, Result result, boolean filterCategories) throws IOException {
+        if (site.getType() > 2 || result.getList().isEmpty() || !result.getVod().getPic().isEmpty()) return;
+        if (filterCategories) {
+            result.setList(CollectionRecommendations.eligible(result.getList(), site.getCategories()));
+        }
+        List<Vod> initial = result.getList();
+        List<String> ids = initial.stream().map(Vod::getId).filter(id -> !id.isEmpty()).distinct().toList();
+        if (ids.isEmpty()) return;
         ArrayMap<String, String> params = new ArrayMap<>();
         params.put("ac", ac(site.getType()));
         params.put("ids", TextUtils.join(",", ids));
         try (Response response = OkHttp.newCall(site.getApi(), site.getHeader(), params).execute()) {
             okhttp3.ResponseBody body = response.body();
-            result.setList(Result.fromType(site.getType(), body != null ? body.string() : "").getList());
-            return result;
+            if (!response.isSuccessful() || body == null) {
+                AppLog.w("ProviderResult", "Detail lookup failed (HTTP " + response.code() + ")");
+                return;
+            }
+            List<Vod> details = Result.fromType(site.getType(), body.string()).getList();
+            AppLog.d("ProviderResult", "Detail rows " + details.size() + " for " + ids.size() + " requested");
+            result.setList(CollectionRecommendations.mergeDetails(initial, details));
+        } catch (IOException error) {
+            if (Thread.currentThread().isInterrupted()) throw error;
+            AppLog.w("ProviderResult", "Detail lookup failed (" + error.getClass().getSimpleName() + ")");
         }
     }
 

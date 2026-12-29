@@ -56,6 +56,32 @@ class MacCmsCatalogSourceExecutorTest {
         </rss>
     """.trimIndent()
 
+    @Test fun configuredHomeUsesOnlyFirstPagesInConfiguredOrder() {
+        val requests = mutableListOf<Map<String, String>>()
+        val executor = MacCmsCatalogSourceExecutor(
+            MacCmsSiteSpec("demo", "Demo", "https://api.test/", categories = listOf("剧集", "电影")),
+        ) { _, _, params ->
+            requests += params
+            when (params["t"]) {
+                null -> json.replace("\"vod_id\"", "\"type_name\":\"Other\",\"vod_id\"")
+                "2" -> """{"list":[]}"""
+                else -> json
+            }
+        }
+        assertEquals("11", executor.browseHome().items.single().id)
+        assertEquals(listOf(emptyMap(), mapOf("ac" to "detail", "t" to "2", "pg" to "1"),
+            mapOf("ac" to "detail", "t" to "1", "pg" to "1")), requests)
+    }
+
+    @Test fun optionalMalformedPageKeepsNavigation() {
+        val executor = MacCmsCatalogSourceExecutor(
+            MacCmsSiteSpec("demo", "Demo", "https://api.test/", categories = listOf("剧集")),
+        ) { _, _, params -> if ("t" in params) "broken" else json }
+        val home = executor.browseHome()
+        assertTrue(home.items.isEmpty())
+        assertEquals("2", home.types.single().id)
+    }
+
     @Test
     fun readsJsonCollectionHomeCategoryDetailAndPlayback() {
         val requests = mutableListOf<Map<String, String>>()
@@ -95,6 +121,7 @@ class MacCmsCatalogSourceExecutorTest {
         val home = executor.browseHome()
         assertEquals(listOf("1", "2"), home.types.map { it.id })
         assertEquals("21", home.items.single().id)
+        assertEquals("电影", home.items.single().typeName)
         assertEquals("更新至 3 集", home.items.single().remarks)
 
         val page = executor.category("1", 2)

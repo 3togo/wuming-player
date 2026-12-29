@@ -266,6 +266,10 @@ public class Site implements Parcelable, com.wuming.tv.core.catalog.SiteView {
         return BeanUtils.getOrDefault(quickSearch, 1);
     }
 
+    public boolean hasCollectionCategories() {
+        return (getType() == 0 || getType() == 1) && !getCategories().isEmpty();
+    }
+
     public List<String> getCategories() {
         return BeanUtils.emptyListIfNull(categories);
     }

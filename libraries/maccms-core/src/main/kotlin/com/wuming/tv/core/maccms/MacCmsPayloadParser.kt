@@ -183,6 +183,7 @@ internal object MacCmsPayloadParser {
             picture = video.text("pic"),
             remarks = video.text("note"),
             year = video.text("year"),
+            typeName = video.text("type"),
         )
     }
 
@@ -227,6 +228,7 @@ internal object MacCmsPayloadParser {
         val pic: String = "",
         val note: String = "",
         val year: String = "",
+        val type: String = "",
     ) {
         fun toCatalogItem(source: CatalogSource): CatalogItem = CatalogItem(
             sourceKey = source.key,
@@ -235,6 +237,7 @@ internal object MacCmsPayloadParser {
             picture = pic,
             remarks = note,
             year = year,
+            typeName = type,
         )
     }
 

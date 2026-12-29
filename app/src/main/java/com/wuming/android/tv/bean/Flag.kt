@@ -18,13 +18,13 @@ import java.util.Objects
 
 class Flag : Parcelable, Diffable<Flag> {
 
-    @Attribute(name = "flag", required = false)
+    @field:Attribute(name = "flag", required = false)
     @SerializedName("flag")
     private var flag: String? = null
 
     private var show: String? = null
 
-    @Text
+    @field:Text
     private var urls: String? = null
 
     @SerializedName("episodes")

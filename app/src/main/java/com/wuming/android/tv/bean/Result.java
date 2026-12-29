@@ -4,6 +4,7 @@ import com.wuming.android.tv.setting.PlayerSettings;
 import android.os.Parcel;
 import android.os.Parcelable;
 import android.util.Log;
+import com.wuming.android.tv.utils.AppLog;
 
 import androidx.annotation.NonNull;
 
@@ -168,6 +169,7 @@ public class Result implements Parcelable {
         try {
             return App.gson().fromJson(str, Result.class);
         } catch (Exception e) {
+            AppLog.w("ProviderResult", "JSON parsing failed (" + e.getClass().getSimpleName() + ")");
             return empty();
         }
     }
@@ -181,6 +183,7 @@ public class Result implements Parcelable {
         try {
             return new Persister().read(Result.class, str, false).trans();
         } catch (Exception e) {
+            AppLog.w("ProviderResult", "XML parsing failed (" + e.getClass().getSimpleName() + ")");
             return empty();
         }
     }
@@ -443,11 +446,6 @@ public class Result implements Parcelable {
 
     public Vod getVod() {
         return getList().isEmpty() ? new Vod() : getList().get(0);
-    }
-
-    public Result clear() {
-        getList().clear();
-        return this;
     }
 
     public Result trans() {

@@ -23,6 +23,7 @@ struct MacCmsItemJson {
     pic: String,
     note: String,
     year: String,
+    r#type: String,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -101,7 +102,7 @@ fn parse_maccms_xml(payload: &str) -> String {
                         current_video_fields.clear();
                         current_video = Some(MacCmsItemJson {
                             id: String::new(), name: String::new(),
-                            pic: String::new(), note: String::new(), year: String::new(),
+                            pic: String::new(), note: String::new(), year: String::new(), r#type: String::new(),
                         });
                     }
                     "dd" => {
@@ -157,7 +158,7 @@ fn parse_maccms_xml(payload: &str) -> String {
                             }
                         }
                     }
-                    "id" | "name" | "pic" | "note" | "year" | "des" | "actor" | "director" | "area" => {
+                    "id" | "name" | "type" | "pic" | "note" | "year" | "des" | "actor" | "director" | "area" => {
                         if in_video {
                             current_video_fields.insert(name.clone(), current_text.trim().to_string());
                         }
@@ -184,6 +185,7 @@ fn parse_maccms_xml(payload: &str) -> String {
                                 item.pic = current_video_fields.get("pic").cloned().unwrap_or_default();
                                 item.note = current_video_fields.get("note").cloned().unwrap_or_default();
                                 item.year = current_video_fields.get("year").cloned().unwrap_or_default();
+                                item.r#type = current_video_fields.get("type").cloned().unwrap_or_default();
                                 items.push(item);
                             }
                         }
@@ -251,4 +253,14 @@ pub extern "system" fn Java_com_wuming_tv_core_maccms_MacCmsPayloadParser_native
     let payload_str = jstring_to_string(&mut env, &payload);
     let result = parse_maccms_xml(&payload_str);
     crate::return_jstring(&mut env, &result)
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn xml_items_keep_category_names() {
+        let xml = "<rss><list><video><id>7</id><name>Film</name><type>Movies</type></video></list></rss>";
+        let json: serde_json::Value = serde_json::from_str(&super::parse_maccms_xml(xml)).unwrap();
+        assert_eq!(json["items"][0]["type"], "Movies");
+    }
 }
