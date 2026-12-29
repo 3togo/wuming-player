@@ -90,6 +90,10 @@ class ExternalPlayerAdapter internal constructor(
     private val launched = LinkedHashSet<Process>()
     val name: String = executable.fileName.toString()
 
+    internal fun configureReadAhead(permitted: () -> Boolean) {
+        (targetPreparer as? HlsCompatibilityPreparer)?.configureReadAhead(permitted)
+    }
+
     fun configureHlsAdRules(rules: List<HlsAdRule>) {
         (targetPreparer as? HlsCompatibilityPreparer)?.updateAdRules(rules)
     }

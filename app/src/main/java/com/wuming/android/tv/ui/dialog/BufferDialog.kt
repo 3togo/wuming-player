@@ -50,12 +50,13 @@ open class BufferDialog(
         dialog!!.window!!.setDimAmount(0f)
         dialog!!.show()
         value = PlayerSettings.getBuffer()
+        binding!!.diskReadAhead.isChecked = PlayerSettings.diskReadAhead
         binding!!.slider.value = value.toFloat()
         binding!!.slider.addOnChangeListener { _, value, fromUser -> if (fromUser) callback.setBuffer(value.toInt()) }
         binding!!.slider.setOnKeyListener { _, _, event ->
             val enter = KeyUtil.isEnterKey(event)
             if (enter) {
-                callback.setBuffer(binding!!.slider.value.toInt())
+                save()
                 dialog!!.dismiss()
             }
             enter
@@ -66,8 +67,14 @@ open class BufferDialog(
         dialog: DialogInterface,
         which: Int,
     ) {
-        callback.setBuffer(binding!!.slider.value.toInt())
+        save()
         dialog.dismiss()
+    }
+
+    private fun save() {
+        val controls = binding ?: return
+        PlayerSettings.diskReadAhead = controls.diskReadAhead.isChecked
+        callback.setBuffer(controls.slider.value.toInt())
     }
 
     private fun onNegative(

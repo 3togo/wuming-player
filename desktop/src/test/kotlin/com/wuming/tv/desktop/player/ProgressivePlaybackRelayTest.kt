@@ -50,6 +50,48 @@ class ProgressivePlaybackRelayTest {
         } finally { upstream.stop(0) }
     }
 
+    @get:org.junit.Rule val temporary = org.junit.rules.TemporaryFolder()
+
+    @Test
+    fun diskReadAheadPreservesTheProbedPrefixAndRangeTail() {
+        val media = ByteArray(6 * 1024 * 1024) { (it % 251).toByte() }
+        val upstream = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
+            createContext("/movie.mp4") { exchange ->
+                val start = exchange.requestHeaders.getFirst("Range").substringAfter("bytes=")
+                    .substringBefore('-').toInt()
+                val end = if (start == 0) 1023 else media.lastIndex
+                exchange.responseHeaders.set("Content-Range", "bytes $start-$end/${media.size}")
+                exchange.sendResponseHeaders(206, (end - start + 1).toLong())
+                exchange.responseBody.use { it.write(media, start, end - start + 1) }
+            }
+            start()
+        }
+        try {
+            val client = OkHttpClient.Builder().proxy(java.net.Proxy.NO_PROXY).dns(object : Dns {
+                override fun lookup(hostname: String) = listOf(InetAddress.getByName("127.0.0.1"))
+            }).build()
+            val checks = java.util.concurrent.atomic.AtomicInteger()
+            val preparer = ProgressivePlaybackPreparer(client, probeBytes = 1024) {
+                object : java.io.File(temporary.root.path) {
+                    override fun getUsableSpace() = 512L * 1024 * 1024
+                }
+            }
+            preparer.readAhead = { checks.incrementAndGet(); true }
+            val target = preparer.prepare("http://media.test:${upstream.address.port}/movie.mp4", emptyMap())
+            target.resource.use {
+                val response = HttpClient.newHttpClient().send(
+                    HttpRequest.newBuilder(URI(target.location)).timeout(Duration.ofSeconds(10)).build(),
+                    HttpResponse.BodyHandlers.ofByteArray(),
+                )
+                assertArrayEquals(media, response.body())
+                // A healthy relay only checks eligibility, without a speculative producer.
+                assertEquals(3, checks.get())
+            }
+        } finally {
+            upstream.stop(0)
+        }
+    }
+
     @Test
     fun continuousPlaybackOutlivesTheProbeRequestDeadline() {
         val media = ByteArray(128 * 1024) { 7 }

@@ -368,6 +368,7 @@
     <string name="player_danmaku_load">弹幕加载</string>
     <string name="player_adblock">智能去广</string>
     <string name="player_tunnel">隧道模式</string>
+    <string name="player_disk_read_ahead">磁盘预读（下次播放生效，仅限非按流量计费网络上的部分视频，最多 256 MiB）</string>
     <string name="player_buffer">缓冲时间</string>
     <string name="player_speed">长按倍速</string>
     <string name="buffer_status_eta">缓存剩余约 %1$d秒</string>

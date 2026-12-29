@@ -19,4 +19,18 @@
         app:tickVisible="false"
         app:trackColorInactive="@color/blue_50" />
 
+    <com.google.android.material.checkbox.MaterialCheckBox
+        android:id="@+id/diskReadAhead"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/vs_12"
+        android:focusable="true"
+        android:padding="@dimen/vs_8"
+        android:text="@string/player_disk_read_ahead"
+        android:textColor="?attr/dialogOnSurface"
+        android:textSize="@dimen/font_label"
+        app:buttonTint="?attr/dialogOnSurface">
+        <tag android:id="@id/tag_typography_role" android:value="label" />
+    </com.google.android.material.checkbox.MaterialCheckBox>
+
 </androidx.appcompat.widget.LinearLayoutCompat>

@@ -10,6 +10,7 @@ import org.junit.Test;
 
 import java.io.IOException;
 import java.io.InterruptedIOException;
+import java.net.SocketTimeoutException;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
 public class ParallelRangeDataSourceTest {
@@ -121,6 +122,15 @@ public class ParallelRangeDataSourceTest {
 
     @Test
     public void cancellationNeverTriggersSequentialRecovery() {
+        Thread.currentThread().interrupt();
+        try {
+            assertEquals(true, ParallelRangeDataSource.isCancellation(new SocketTimeoutException()));
+        } finally {
+            Thread.interrupted();
+        }
+        assertEquals(false, ParallelRangeDataSource.isCancellation(new SocketTimeoutException()));
+        assertEquals(false, ParallelRangeDataSource.isCancellation(
+                new IOException("wrapped", new SocketTimeoutException())));
         assertEquals(true, ParallelRangeDataSource.isCancellation(
                 new InterruptedIOException("cancelled")));
         assertEquals(true, ParallelRangeDataSource.isCancellation(

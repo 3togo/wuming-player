@@ -17,6 +17,7 @@ internal object PlaybackBufferBudget {
         private fun shared() = com.wuming.tv.core.playback.PlaybackBufferBudget.Memory(
             heapLimit, heapUsed, availableRam, lowMemoryThreshold, lowRamDevice, lowMemory)
         fun initialBytes(): Int = shared().initialBytes()
+        fun rangeHeadroomBytes(sampleBudget: Int): Long = shared().rangeHeadroomBytes(sampleBudget)
         fun constrainBytes(currentBytes: Int): Int = shared().constrainBytes(currentBytes)
     }
 }

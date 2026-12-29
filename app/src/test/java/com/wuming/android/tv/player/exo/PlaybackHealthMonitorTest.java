@@ -32,6 +32,24 @@ public class PlaybackHealthMonitorTest {
     }
 
     @Test
+    public void extraRangesRequireFreshShortPlaybackAtTheByteLimit() {
+        PlaybackHealthMonitor monitor = new PlaybackHealthMonitor();
+        monitor.recordBufferLimit(100, 3000, false, true, 200);
+        assertEquals(0, monitor.rangeReserveBytes(100, 100, 5, 160));
+        monitor.recordBufferLimit(200, 3000, true, true, 40);
+        assertEquals(180, monitor.rangeReserveBytes(201, 100, 5, 160));
+        assertEquals(0, monitor.rangeReserveBytes(199, 100, 5, 160));
+        assertEquals(0, monitor.rangeReserveBytes(201 + PlaybackHealthMonitor.FRESH_MILLIS, 100, 5, 160));
+        monitor.recordBufferLimit(300, 3000, true, true, 200);
+        assertEquals(240, monitor.rangeReserveBytes(300, 100, 5, 160));
+        monitor.recordBufferLimit(310, 8000, true, true, 200);
+        assertEquals(0, monitor.rangeReserveBytes(310, 100, 5, 160));
+        monitor.recordBufferLimit(400, 3000, true, true, 200);
+        monitor.recordBufferLimit(410, 3000, true, false, 200);
+        assertEquals(0, monitor.rangeReserveBytes(410, 100, 5, 160));
+    }
+
+    @Test
     public void separatePlayersDoNotShareHealthOrClearEachOthersEvidence() {
         PlaybackHealthMonitor first = new PlaybackHealthMonitor();
         PlaybackHealthMonitor second = new PlaybackHealthMonitor();

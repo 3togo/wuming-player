@@ -420,6 +420,7 @@
     <string name="player_zhuyin">Zhuyin input</string>
     <string name="player_adblock">Remove ads</string>
     <string name="player_tunnel">Tunnel mode</string>
+    <string name="player_disk_read_ahead">Read ahead on disk for eligible videos on unmetered networks (up to 256 MiB, starting with the next video).</string>
     <string name="player_buffer">Buffer time</string>
     <string name="player_speed">Press speed</string>
     <string name="buffer_status_eta">Cache ~%1$d s</string>

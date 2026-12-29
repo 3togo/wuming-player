@@ -38,6 +38,7 @@ internal class PlaybackPreferencesPanel(
                 add(Box.createVerticalStrut(10))
             }
             toggle("Play inside the app", "Embed mpv when supported; use an external window as a fallback.", settings.embeddedPlayback) { settings.embeddedPlayback = it }
+            toggle("Disk read-ahead", "Fetch eligible video ahead using up to 256 MiB of temporary storage. May use extra data.", settings.diskReadAhead) { settings.diskReadAhead = it }
             toggle("Start immediately", "Play the first episode when opening a title.", settings.autoPlayFirstEpisode) { settings.autoPlayFirstEpisode = it }
             toggle("Continue the series", "Play the next episode automatically when one finishes.", settings.autoPlayNextEpisode) { settings.autoPlayNextEpisode = it }
             toggle("Remember progress", "Resume from the last position in the same episode.", settings.restorePlaybackPosition) { settings.restorePlaybackPosition = it }

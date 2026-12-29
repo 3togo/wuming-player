@@ -98,6 +98,8 @@ open class PlayerManager constructor(
 
     fun getPlayer(): Player? = player
 
+    fun startTargetMs(): Long = engine?.startTargetMs() ?: 0L
+
     fun getCurrentMediaItem(): MediaItem? = player?.currentMediaItem
 
     fun getPlaybackState(): Int = player?.playbackState ?: Player.STATE_IDLE

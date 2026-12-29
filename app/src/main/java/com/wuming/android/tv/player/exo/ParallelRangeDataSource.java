@@ -11,6 +11,8 @@ import androidx.media3.datasource.DataSpec;
 import androidx.media3.datasource.TransferListener;
 
 import com.wuming.android.tv.BuildConfig;
+import com.wuming.tv.core.playback.DiskReadAhead;
+import com.wuming.tv.core.playback.DiskReadAheadPolicy;
 import com.wuming.tv.core.playback.OpenDrivePlaybackHints;
 import com.wuming.tv.core.playback.RangeProbeOptimizer;
 import com.wuming.tv.core.playback.RangeTuningProfile;
@@ -20,6 +22,7 @@ import com.wuming.android.tv.utils.NetworkEnvironmentMonitor;
 import java.io.EOFException;
 import java.io.IOException;
 import java.io.InterruptedIOException;
+import java.net.SocketTimeoutException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -36,6 +39,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.BooleanSupplier;
 
 /**
  * Exposes one progressive file while fetching each bounded window through parallel ranges.
@@ -318,7 +322,7 @@ final class ParallelRangeDataSource implements DataSource {
     private final boolean prefetchRanges;
     private final List<TransferListener> listeners = new ArrayList<>();
     private final List<Part> parts = new ArrayList<>();
-    private final ConcurrentLinkedQueue<NetworkBatchSample> networkBatchSamples =
+    private ConcurrentLinkedQueue<NetworkBatchSample> networkBatchSamples =
             new ConcurrentLinkedQueue<>();
     private DataSource single;
     private ExecutorService executor;
@@ -355,6 +359,25 @@ final class ParallelRangeDataSource implements DataSource {
     private RangeProbeOptimizer rangeOptimizer;
     private long tuningNetworkGeneration;
     private long tuningContentBytes;
+    private boolean checkDiskEligibility;
+    private boolean diskEligible;
+    private BooleanSupplier allowRangeReserve;
+
+    private DiskReadAheadPolicy diskPolicy;
+    private boolean reserveUsed;
+
+    void enableRangeReserve(DiskReadAheadPolicy policy, BooleanSupplier allowed) {
+        diskPolicy = policy;
+        allowRangeReserve = allowed;
+    }
+
+    void checkDiskEligibilityOnProbe() {
+        checkDiskEligibility = true;
+    }
+
+    boolean canReadAhead() {
+        return parallel && diskEligible;
+    }
 
     ParallelRangeDataSource(DataSource.Factory upstreamFactory, long chunkBytes,
                             int parallelism, long contentLength, String profile) {
@@ -491,7 +514,10 @@ final class ParallelRangeDataSource implements DataSource {
         try {
             DataSpec request = dataSpec.buildUpon().setLength(1L).build();
             probe.open(request);
-            return contentRangeTotal(probe.getResponseHeaders(), dataSpec.position, 1L);
+            Map<String, List<String>> headers = probe.getResponseHeaders();
+            Uri location = checkDiskEligibility ? probe.getUri() : null;
+            diskEligible = location != null && DiskReadAhead.allowResponse(location.toString(), headers);
+            return contentRangeTotal(headers, dataSpec.position, 1L);
         } catch (IOException error) {
             if (isCancellation(error)) throw error;
             AppLog.i(TAG, "Generic range probe failed; using sequential playback");
@@ -526,7 +552,7 @@ final class ParallelRangeDataSource implements DataSource {
 
     private void openWindow() throws IOException {
         refreshTuningAfterNetworkChange();
-        processNetworkBatchSamples(true);
+        processNetworkBatchSamples();
         finishWindowSample();
         try {
             closeParts();
@@ -540,18 +566,17 @@ final class ParallelRangeDataSource implements DataSource {
         if (adaptiveWindow != null) windowBytes = adaptiveWindow.windowBytes();
         long windowLength = nextWindowLength(position, bytesRemaining);
         int count = (int) Math.min((long) parallelism, windowLength);
-        long base = windowLength / count;
-        long remainder = windowLength % count;
         long nextPosition = position;
         boolean urgentStart = startupRampPending;
         startupRampPending = false;
         NetworkBatch batch = rangeOptimizer == null || urgentStart || isStartupRange(position) ? null
                 : new NetworkBatch(count, networkBatchSamples);
         if (prefetchRanges) {
-            openBufferedWindow(windowLength, count, base, remainder,
-                    nextPosition, batch, urgentStart);
+            scheduleBufferedWindow(windowLength, count, nextPosition, batch, urgentStart);
             return;
         }
+        long base = windowLength / count;
+        long remainder = windowLength % count;
         List<Future<Part>> futures = new ArrayList<>(count);
         ConcurrentLinkedQueue<Part> pending = new ConcurrentLinkedQueue<>();
         AtomicBoolean accepting = new AtomicBoolean(true);
@@ -608,16 +633,20 @@ final class ParallelRangeDataSource implements DataSource {
                 + ",rangeBytes=" + Math.max(1L, windowBytes / parallelism));
     }
 
-    private void openBufferedWindow(long windowLength, int count, long base,
-                                    long remainder, long nextPosition,
-                                    NetworkBatch batch, boolean urgentStart) throws IOException {
+    // Both initial and rolling windows open on workers. A late response header must
+    // never delay delivery of an earlier range or discard its already-readable bytes.
+    private void scheduleBufferedWindow(long windowLength, int count, long nextPosition,
+                                        NetworkBatch batch, boolean urgentStart) throws IOException {
+        long base = windowLength / count;
+        long remainder = windowLength % count;
+        ExecutorService workers = executor;
         List<Part> opened = new ArrayList<>(count);
         AtomicBoolean rampStarted = new AtomicBoolean(!urgentStart);
         int urgentCount = urgentStart ? urgentRangeCount(count) : count;
         Runnable startRemainder = () -> {
             if (!rampStarted.compareAndSet(false, true)) return;
             for (int index = urgentCount; index < opened.size(); index++) {
-                opened.get(index).startBuffering(executor);
+                opened.get(index).startBuffering(workers);
             }
             AppLog.i(TAG, "event=urgent-ramp,profile=" + profile
                     + ",urgentRanges=" + urgentCount + ",targetRanges=" + count);
@@ -632,7 +661,7 @@ final class ParallelRangeDataSource implements DataSource {
             }
             parts.addAll(opened);
             for (int index = 0; index < urgentCount; index++) {
-                opened.get(index).startBuffering(executor);
+                opened.get(index).startBuffering(workers);
             }
         } catch (RuntimeException error) {
             IOException failure = new IOException("Unable to schedule buffered ranges", error);
@@ -643,10 +672,9 @@ final class ParallelRangeDataSource implements DataSource {
                     failure.addSuppressed(cleanupError);
                 }
             }
-            parts.clear();
+            parts.removeAll(opened);
             throw failure;
         }
-        partIndex = 0;
         activeWindowLength = windowLength;
         activeWindowReadNanos = 0L;
         activeWindowFull = !urgentStart && windowLength == windowBytes;
@@ -695,14 +723,7 @@ final class ParallelRangeDataSource implements DataSource {
                 + ",baselineBps=" + adaptiveWindow.baselineBps());
     }
 
-    private void processNetworkBatchSamples(boolean transferActive) {
-        if (!transferActive) {
-            // Media3 closes and reopens the same source for seeks and extractor metadata reads.
-            // Closing cancels pending range workers, so their late samples are not evidence that
-            // the known-good setting failed and must never mutate its persisted profile.
-            networkBatchSamples.clear();
-            return;
-        }
+    private void processNetworkBatchSamples() {
         if (rangeOptimizer == null) {
             networkBatchSamples.clear();
             return;
@@ -794,90 +815,47 @@ final class ParallelRangeDataSource implements DataSource {
     }
 
     private void appendBufferedWindowIfNeeded() throws IOException {
-        processNetworkBatchSamples(true);
-        if (!prefetchRanges || partIndex >= parts.size()
-                || parts.size() - partIndex > parallelism / 2) return;
+        processNetworkBatchSamples();
+        if (!prefetchRanges || partIndex >= parts.size()) return;
+        boolean early = parts.size() - partIndex > parallelism / 2;
+        long reserve = 0L;
+        if (early) {
+            if (diskPolicy == null || diskPolicy.getActivated() || !canReadAhead()
+                    || isStartupRange(position)) return;
+            reserve = health.rangeReserveBytes(SystemClock.elapsedRealtime(), windowBytes,
+                    parallelism, maximumWindowBytes);
+            if (reserve == 0L) return;
+        }
         long pendingBytes = 0L;
         for (int index = partIndex; index < parts.size(); index++) {
-            pendingBytes += parts.get(index).remaining;
+            Part pending = parts.get(index);
+            // Never queue speculative requests ahead of a missing or in-flight part.
+            if (early && !pending.fullyBuffered()) return;
+            pendingBytes += pending.remaining;
         }
         long unscheduledBytes = bytesRemaining - pendingBytes;
         if (unscheduledBytes <= 0L) return;
         long nextPosition = position + pendingBytes;
         long batchLength = nextWindowLength(nextPosition, unscheduledBytes);
         int count = (int) Math.min((long) parallelism, batchLength);
-        long base = batchLength / count;
-        long remainder = batchLength % count;
-        NetworkBatch batch = rangeOptimizer == null || isStartupRange(nextPosition) ? null
+        if (early) {
+            long partBytes = (windowBytes + parallelism - 1) / parallelism;
+            long slots = (reserve - pendingBytes) / partBytes;
+            if (slots <= 0 || !allowRangeReserve.getAsBoolean()) return;
+            // A completed reserve with only one free slot is evidence of surplus delivery.
+            if (slots == 1 && reserveUsed) health.offerProactive(diskPolicy, reserve);
+            count = (int) Math.min(count, slots);
+            batchLength = Math.min(batchLength, count * partBytes);
+        }
+        // Smaller opportunistic batches cannot be compared with normal parallelism probes.
+        NetworkBatch batch = rangeOptimizer == null || early || isStartupRange(nextPosition) ? null
                 : new NetworkBatch(count, networkBatchSamples);
-        List<Future<Part>> futures = new ArrayList<>(count);
-        List<Part> opened = new ArrayList<>(count);
-        ConcurrentLinkedQueue<Part> pending = new ConcurrentLinkedQueue<>();
-        AtomicBoolean accepting = new AtomicBoolean(true);
-        try {
-            for (int index = 0; index < count; index++) {
-                long length = base + (index < remainder ? 1L : 0L);
-                long rangePosition = nextPosition;
-                nextPosition += length;
-                futures.add(executor.submit(() -> openTrackedPart(
-                        rangePosition, length, pending, accepting, batch)));
-            }
-            for (Future<Part> future : futures) {
-                Part part = future.get();
-                if (pending.remove(part)) opened.add(part);
-            }
-            for (Part part : opened) part.startBuffering(executor);
-        } catch (InterruptedException error) {
-            Thread.currentThread().interrupt();
-            InterruptedIOException failure =
-                    new InterruptedIOException("Interrupted while prefetching parallel ranges");
-            failure.initCause(error);
-            abortBufferedAppend(futures, opened, pending, accepting, failure);
-            throw failure;
-        } catch (ExecutionException error) {
-            Throwable cause = error.getCause();
-            IOException failure = cause instanceof IOException io ? io
-                    : new IOException("Unable to prefetch parallel range", cause);
-            abortBufferedAppend(futures, opened, pending, accepting, failure);
-            throw failure;
-        } catch (RuntimeException error) {
-            IOException failure = new IOException("Unable to schedule parallel prefetch", error);
-            abortBufferedAppend(futures, opened, pending, accepting, failure);
-            throw failure;
-        }
-        if (partIndex > 0) {
-            parts.subList(0, partIndex).clear();
-            partIndex = 0;
-        }
-        parts.addAll(opened);
-        // Rolling prefetch extends the same open source for the whole movie. Give each
-        // successful batch its recovery budget instead of exhausting it once per movie.
-        rangeRefreshes = 0;
+        parts.subList(0, partIndex).clear();
+        partIndex = 0;
+        scheduleBufferedWindow(batchLength, count, nextPosition, batch, false);
+        if (early) reserveUsed = true;
         AppLog.i(TAG, "event=rolling-prefetch,profile=" + profile
-                + ",position=" + (nextPosition - batchLength)
-                + ",bytes=" + batchLength + ",parts=" + count);
-    }
-
-    private void abortBufferedAppend(List<Future<Part>> futures, List<Part> opened,
-                                     ConcurrentLinkedQueue<Part> pending,
-                                     AtomicBoolean accepting, IOException failure) {
-        accepting.set(false);
-        futures.forEach(future -> future.cancel(true));
-        for (Part part : opened) {
-            try {
-                part.close();
-            } catch (IOException cleanupError) {
-                failure.addSuppressed(cleanupError);
-            }
-        }
-        Part part;
-        while ((part = pending.poll()) != null) {
-            try {
-                part.close();
-            } catch (IOException cleanupError) {
-                failure.addSuppressed(cleanupError);
-            }
-        }
+                + ",position=" + nextPosition + ",bytes=" + batchLength + ",parts=" + count);
     }
 
     private Part openPart(long partPosition, long length) throws IOException {
@@ -885,20 +863,21 @@ final class ParallelRangeDataSource implements DataSource {
     }
 
     private Part openPart(long partPosition, long length, NetworkBatch batch) throws IOException {
-        DataSource source = openRangeSource(partPosition, length);
+        DataSource source = openRangeSource(original, partPosition, length);
         return new Part(source, length, prefetchRanges, batch, null);
     }
 
     private Part bufferedPart(long partPosition, long length, NetworkBatch batch,
                               Runnable firstProgress) {
-        return new Part(() -> openRangeSource(partPosition, length), length,
+        DataSpec request = original;
+        return new Part(() -> openRangeSource(request, partPosition, length), length,
                 true, batch, firstProgress);
     }
 
-    private DataSource openRangeSource(long partPosition, long length) throws IOException {
+    private DataSource openRangeSource(DataSpec request, long partPosition, long length) throws IOException {
         DataSource source = createUpstream();
         try {
-            DataSpec spec = original.buildUpon().setPosition(partPosition).setLength(length).build();
+            DataSpec spec = request.buildUpon().setPosition(partPosition).setLength(length).build();
             long opened = source.open(spec);
             if (opened != C.LENGTH_UNSET && opened < length) {
                 throw new EOFException("Parallel range shorter than requested");
@@ -945,6 +924,7 @@ final class ParallelRangeDataSource implements DataSource {
                     Math.min(bytesRemaining, part.remaining));
             long readStartedAt = SystemClock.elapsedRealtimeNanos();
             int read;
+            long readNanos;
             try {
                 read = part.read(buffer, offset, allowed);
                 if (read == C.RESULT_END_OF_INPUT && part.remaining != 0L) {
@@ -966,9 +946,13 @@ final class ParallelRangeDataSource implements DataSource {
                 if (!sequentialFallback || isCancellation(error)) throw error;
                 openSequentialFallback(error);
                 return readSingle(buffer, offset, length);
+            } finally {
+                readNanos = Math.max(1L, SystemClock.elapsedRealtimeNanos() - readStartedAt);
+                if (TRACE_ENABLED && readNanos >= TimeUnit.MILLISECONDS.toNanos(500)) {
+                    AppLog.i(TAG, "event=range-wait,profile=" + profile
+                            + ",waitMs=" + TimeUnit.NANOSECONDS.toMillis(readNanos));
+                }
             }
-            long readNanos = Math.max(1L,
-                    SystemClock.elapsedRealtimeNanos() - readStartedAt);
             if (read == C.RESULT_END_OF_INPUT) {
                 advancePart();
                 continue;
@@ -1149,10 +1133,12 @@ final class ParallelRangeDataSource implements DataSource {
     }
 
     static boolean isCancellation(IOException error) {
+        if (Thread.currentThread().isInterrupted()) return true;
         Throwable cause = error;
         while (cause != null) {
             if (cause instanceof InterruptedException
-                    || cause instanceof InterruptedIOException) return true;
+                    || (cause instanceof InterruptedIOException
+                    && !(cause instanceof SocketTimeoutException))) return true;
             cause = cause.getCause();
         }
         return false;
@@ -1193,6 +1179,10 @@ final class ParallelRangeDataSource implements DataSource {
         closeSlowReplacement();
         Part part = parts.get(partIndex++);
         part.close();
+        // Report on the ordered reader, never from a worker that can outlive a seek.
+        if (reserveUsed) {
+            diskPolicy.recoveredRange(TimeUnit.NANOSECONDS.toMillis(part.longestProgressGapNanos));
+        }
         resetPartSample();
         try {
             appendBufferedWindowIfNeeded();
@@ -1225,7 +1215,6 @@ final class ParallelRangeDataSource implements DataSource {
     public void close() throws IOException {
         IOException failure = null;
         if (TRACE_ENABLED && parallel && startedAt != 0L) trace("close");
-        processNetworkBatchSamples(false);
         if (rangeOptimizer != null && tuningSession != null && parallel) {
             RangeTuningProfile learned = rangeOptimizer.finish(System.currentTimeMillis());
             if (learned != null) tuningSession.save(learned);
@@ -1269,11 +1258,16 @@ final class ParallelRangeDataSource implements DataSource {
         rangeRefreshes = 0;
         startupRampPending = false;
         rangeFailureRecorded = false;
-        networkBatchSamples.clear();
+        // A cancelled worker may still finish after a seek. Its sample belongs to the old open.
+        networkBatchSamples = new ConcurrentLinkedQueue<>();
         tuningSession = null;
         rangeOptimizer = null;
         tuningNetworkGeneration = 0L;
         tuningContentBytes = 0L;
+        diskEligible = false;
+        allowRangeReserve = null;
+        diskPolicy = null;
+        reserveUsed = false;
         if (adaptiveWindow != null) adaptiveWindow.reset();
         if (failure != null) throw failure;
     }
@@ -1382,6 +1376,7 @@ final class ParallelRangeDataSource implements DataSource {
         private boolean firstProgressSent;
         private long taskStartedNanos;
         private long lastProgressNanos;
+        private long longestProgressGapNanos;
         private CompletableFuture<Void> nextProgress;
 
         private Part(DataSource source, long remaining, boolean prefetch,
@@ -1417,6 +1412,10 @@ final class ParallelRangeDataSource implements DataSource {
 
         private synchronized Map<String, List<String>> responseHeaders() {
             return source == null ? Collections.emptyMap() : source.getResponseHeaders();
+        }
+
+        private synchronized boolean fullyBuffered() {
+            return bufferComplete && !closed && bufferFailure == null;
         }
 
         private synchronized boolean hasReadableData() {
@@ -1502,7 +1501,9 @@ final class ParallelRangeDataSource implements DataSource {
                     Runnable callback = null;
                     synchronized (this) {
                         bufferedBytes += read;
-                        lastProgressNanos = System.nanoTime();
+                        long now = System.nanoTime();
+                        longestProgressGapNanos = Math.max(longestProgressGapNanos, now - lastProgressNanos);
+                        lastProgressNanos = now;
                         progress = nextProgress;
                         nextProgress = null;
                         if (!firstProgressSent) {

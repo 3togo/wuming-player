@@ -3,6 +3,7 @@ package com.wuming.android.tv.setting
 object SettingsSchema {
     const val RENDER = "render"
     const val BUFFER = "buffer"
+    const val DISK_READ_AHEAD = "disk_read_ahead"
     const val SPEED = "speed"
     const val UA = "ua"
     const val TUNNEL = "tunnel"

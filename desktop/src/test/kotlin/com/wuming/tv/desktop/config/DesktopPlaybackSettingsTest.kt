@@ -23,6 +23,14 @@ class DesktopPlaybackSettingsTest {
     }
 
     @Test
+    fun `disk read ahead requires an explicit opt in`() {
+        val settings = DesktopPlaybackSettings(preferences)
+        assertFalse(settings.diskReadAhead)
+        settings.diskReadAhead = true
+        assertTrue(DesktopPlaybackSettings(preferences).diskReadAhead)
+    }
+
+    @Test
     fun `embedded playback defaults on and persists an explicit external preference`() {
         val settings = DesktopPlaybackSettings(preferences)
         assertTrue(settings.embeddedPlayback)

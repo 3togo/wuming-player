@@ -54,6 +54,22 @@ class AdaptiveBufferControllerTest {
     }
 
     @Test
+    fun onlyDistinctNearbyInterruptionsQualifyForExtraRecoveryTime() {
+        val controller = controller()
+        fun stall(at: Long) = controller.update(sample(1, 0, 0, true, at), true)
+        stall(1000)
+        stall(1000)
+        assertEquals(false, controller.repeatedStall)
+        stall(61000)
+        assertEquals(true, controller.repeatedStall)
+        stall(121001)
+        assertEquals(false, controller.repeatedStall)
+        controller.reset()
+        stall(122000)
+        assertEquals(false, controller.repeatedStall)
+    }
+
+    @Test
     fun sustainedSmoothnessDecaysTemporaryReserve() {
         val controller = controller()
         controller.update(sample(1, 10L * secondUs, 0L, true, 1_000L), true)
@@ -70,8 +86,8 @@ class AdaptiveBufferControllerTest {
     fun targetAndLowWaterFormStableLoadingHysteresis() {
         val controller = controller()
         val full = controller.update(sample(1, 20L * secondUs, 0L, false, 0L), true)
-        val middle = controller.update(sample(2, 15L * secondUs, secondUs, false, 0L), false)
-        val low = controller.update(sample(3, 10L * secondUs, 2L * secondUs, false, 0L), false)
+        val middle = controller.update(sample(2, 17L * secondUs, secondUs, false, 0L), false)
+        val low = controller.update(sample(3, 16L * secondUs, 2L * secondUs, false, 0L), false)
         assertEquals(false, full.loading)
         assertEquals(false, middle.loading)
         assertEquals(true, low.loading)
@@ -89,11 +105,11 @@ class AdaptiveBufferControllerTest {
     }
 
     @Test
-    fun recoveryReserveRaisesResumeWatermarkConservatively() {
+    fun recoveryRefillsWithinThreeSecondsOfTheRaisedTarget() {
         val controller = controller()
         val decision = controller.update(sample(1, 2L * secondUs, 0L, true, 1_000L), true)
         assertEquals(30L * secondUs, decision.targetUs)
-        assertEquals(15L * secondUs, decision.resumeWatermarkUs)
+        assertEquals(27L * secondUs, decision.resumeWatermarkUs)
     }
 
     @Test
@@ -181,6 +197,22 @@ class AdaptiveBufferControllerTest {
         controller.update(sample(2, 9L * secondUs, secondUs, false, 0L), true)
         val decision = controller.update(sample(3, 10L * secondUs, 2L * secondUs, false, 0L), true)
         assertEquals(500, decision.downloadMarginPermille)
+    }
+
+    @Test
+    fun highSettingsAndFasterPlaybackRefillEarlierWithoutExceedingTheCeiling() {
+        val controller = AdaptiveBufferController(AdaptiveBufferController.Config.fromPreference(10))
+        val full = controller.update(sample(1, 38 * secondUs, 0, false, 0), true)
+        assertEquals(false, full.loading)
+        assertEquals(32 * secondUs, full.resumeWatermarkUs)
+        val faster = controller.update(AdaptiveBufferController.Sample(2_000, 37 * secondUs,
+            secondUs, 2f, true, false, 0), false)
+        assertEquals(53 * secondUs, faster.targetUs)
+        assertEquals(47 * secondUs, faster.resumeWatermarkUs)
+        assertEquals(true, faster.loading)
+        val normal = controller.update(sample(3, 39 * secondUs, 3 * secondUs, false, 0), true)
+        assertEquals(38 * secondUs, normal.targetUs)
+        assertEquals(false, normal.loading)
     }
 
     private fun controller(): AdaptiveBufferController {

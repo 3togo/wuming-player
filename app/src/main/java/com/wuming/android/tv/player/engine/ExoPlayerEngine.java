@@ -12,6 +12,7 @@ import com.wuming.tv.core.playback.OpenDrivePlaybackHints;
 import com.wuming.android.tv.player.exo.ErrorMsgProvider;
 import com.wuming.android.tv.player.exo.ExoUtil;
 import com.wuming.android.tv.player.exo.HttpPlaybackErrors;
+import com.wuming.android.tv.player.exo.PlaybackHealthMonitor;
 import com.wuming.android.tv.player.exo.TrackUtil;
 import com.wuming.android.tv.utils.AppLog;
 import com.wuming.android.tv.utils.ResUtil;
@@ -26,13 +27,24 @@ public class ExoPlayerEngine implements PlayerEngine {
     private final Function<PlaySpec, MediaItem> mediaItemFactory;
     private PlaySpec spec;
     private Player player;
+    private PlaybackHealthMonitor health;
     private int decode;
     private boolean formatRetryAttempted;
     private long pendingRetryDelayMs;
     private long pendingRetryPositionMs;
 
     public ExoPlayerEngine(int decode, Player.Listener listener) {
-        this(decode, ExoUtil.buildPlayer(decode, listener));
+        this(decode, listener, new PlaybackHealthMonitor());
+    }
+
+    private ExoPlayerEngine(int decode, Player.Listener listener, PlaybackHealthMonitor health) {
+        this(decode, ExoUtil.buildPlayer(decode, listener, health));
+        this.health = health;
+    }
+
+    @Override
+    public long startTargetMs() {
+        return health == null ? 0L : health.getStartTargetMs();
     }
 
     ExoPlayerEngine(int decode, Player player) {
@@ -55,6 +67,7 @@ public class ExoPlayerEngine implements PlayerEngine {
     public void release() {
         Player current = player;
         player = null;
+        health = null;
         spec = null;
         pendingRetryDelayMs = 0L;
         if (current != null) current.release();
@@ -64,7 +77,8 @@ public class ExoPlayerEngine implements PlayerEngine {
     public Player rebuild(Player.Listener listener) {
         if (player != null) player.removeListener(listener);
         release();
-        return player = ExoUtil.buildPlayer(decode, listener);
+        health = new PlaybackHealthMonitor();
+        return player = ExoUtil.buildPlayer(decode, listener, health);
     }
 
     @Override

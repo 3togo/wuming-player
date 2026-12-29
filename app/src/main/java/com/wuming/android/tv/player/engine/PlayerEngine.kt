@@ -9,6 +9,8 @@ import com.wuming.android.tv.bean.Track
 interface PlayerEngine {
     fun getPlayer(): Player
 
+    fun startTargetMs(): Long = 0L
+
     fun release()
 
     fun rebuild(listener: Player.Listener): Player

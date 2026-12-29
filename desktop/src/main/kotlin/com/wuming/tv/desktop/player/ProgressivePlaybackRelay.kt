@@ -4,6 +4,8 @@ import com.wuming.tv.core.base.HttpTokens
 import com.wuming.tv.core.base.ByteRanges
 import com.wuming.tv.core.source.HttpConnectionPolicy
 import com.wuming.tv.core.runtime.js.EnvironmentProxySelector
+import com.wuming.tv.core.playback.DiskReadAhead
+import com.wuming.tv.core.playback.PlaybackTransportPlan
 import com.wuming.tv.core.playback.HlsHeaderRelayPolicy
 import com.wuming.tv.core.playback.HlsManifestDetector
 import com.wuming.tv.desktop.net.DesktopHttpStatusException
@@ -83,8 +85,14 @@ internal class PlaybackCookieJar : CookieJar {
 internal class ProgressivePlaybackPreparer(
     private val client: OkHttpClient = DesktopPlaybackHttpClient.client,
     private val probeBytes: Int = DEFAULT_PROBE_BYTES,
+    private val cacheDirectory: () -> java.io.File = {
+        System.getenv("XDG_CACHE_HOME")?.takeIf(String::isNotBlank)?.let { java.io.File(it) }
+            ?: java.io.File(System.getProperty("user.home"), ".cache")
+    },
 ) : PlaybackTargetPreparer {
     private val logger = Logger.getLogger("tvbox.player.progressive")
+
+    @Volatile var readAhead: () -> Boolean = { false }
 
     override fun prepare(location: String, headers: Map<String, String>): PreparedPlaybackTarget {
         val uri = runCatching { URI(location) }.getOrNull()
@@ -96,6 +104,7 @@ internal class ProgressivePlaybackPreparer(
         if (!isProgressiveMedia(uri) && !requiresHeaderRelay(headers)) return PreparedPlaybackTarget(location)
 
         val request = request(location, headers, "bytes=0-${probeBytes - 1}")
+        val candidate = readAhead() && DiskReadAhead.eligible(PlaybackTransportPlan.parse(location, null, headers))
         val probe = client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) throw progressiveHttpFailure(response)
             val body = response.body
@@ -113,12 +122,15 @@ internal class ProgressivePlaybackPreparer(
             ProgressiveProbe(
                 location = response.request.url.toString(),
                 prefix = prefix,
+                allowReadAhead = candidate && response.allowsReadAhead(),
                 contentType = response.header("Content-Type") ?: "application/octet-stream",
                 totalLength = contentRange?.total ?: body.contentLength().takeIf { response.code == 200 && it >= 0 },
                 rangeSupported = response.code == 206 || response.header("Accept-Ranges").equals("bytes", true),
             )
         }
-        val relay = ProgressivePlaybackRelay(client, safeHeaders(headers), probe)
+        val relay = ProgressivePlaybackRelay(client, safeHeaders(headers), probe, cacheDirectory) {
+            probe.allowReadAhead && probe.rangeSupported && probe.totalLength != null && readAhead()
+        }
         logger.info(
             "progressive probe ready host=${uri.host} cachedBytes=${probe.prefix.size} " +
                 "totalBytes=${probe.totalLength ?: "unknown"} ranges=${probe.rangeSupported}",
@@ -169,7 +181,12 @@ internal class ProgressivePlaybackPreparer(
     }
 }
 
+private fun Response.allowsReadAhead(): Boolean =
+    request.header("Cookie") == null && request.header("Authorization") == null &&
+        DiskReadAhead.allowResponse(request.url.toString(), headers.toMultimap())
+
 private data class ProgressiveProbe(
+    val allowReadAhead: Boolean,
     val location: String,
     val prefix: ByteArray,
     val contentType: String,
@@ -184,6 +201,8 @@ private class ProgressivePlaybackRelay(
     client: OkHttpClient,
     private val headers: Map<String, String>,
     private val probe: ProgressiveProbe,
+    private val cacheDirectory: () -> java.io.File,
+    private val readAhead: () -> Boolean,
 ) : AutoCloseable {
     private val logger = Logger.getLogger("tvbox.player.progressive")
     private val secret = UUID.randomUUID().toString().replace("-", "")
@@ -250,8 +269,8 @@ private class ProgressivePlaybackRelay(
             exchange.sendResponseHeaders(if (partial) 206 else 200, responseLength ?: 0)
             exchange.responseBody.use { output ->
                 output.write(probe.prefix, cachedStart, (cachedEnd - requested.start + 1).toInt())
-                upstream?.body?.byteStream()?.use { input ->
-                    if (upstream.code == 200) input.skipFully(tailStart)
+                opened?.input()?.use { input ->
+                    if (opened.response.code == 200) input.skipFully(tailStart)
                     copyLimited(input, output, requestedEnd?.let { it - tailStart + 1 })
                 }
             }
@@ -268,7 +287,7 @@ private class ProgressivePlaybackRelay(
             response.header("Content-Range")?.let { exchange.responseHeaders.set("Content-Range", it) }
             val length = response.body.contentLength()
             exchange.sendResponseHeaders(response.code, if (length >= 0) length else 0)
-            response.body.byteStream().use { input -> exchange.responseBody.use { output -> input.copyTo(output) } }
+            opened.input().use { input -> exchange.responseBody.use { output -> input.copyTo(output) } }
         }
     }
 
@@ -297,9 +316,21 @@ private class ProgressivePlaybackRelay(
     }
 
     private inner class UpstreamResponse(val call: Call, val response: Response) : AutoCloseable {
+        private var workerOwnsBody = false
+
+        fun input(): java.io.InputStream {
+            val source = response.body.byteStream()
+            if (!readAhead() || response.code != 206 ||
+                parseContentRange(response.header("Content-Range"))?.total != probe.totalLength ||
+                !response.allowsReadAhead()) return source
+            val stream = DiskReadAhead.open(source, response.body.contentLength(), cacheDirectory(), permitted = readAhead)
+            workerOwnsBody = stream !== source
+            return stream
+        }
+
         override fun close() {
             try {
-                response.close()
+                if (workerOwnsBody) call.cancel() else response.close()
             } finally {
                 synchronized(activeCalls) { activeCalls.remove(call) }
             }

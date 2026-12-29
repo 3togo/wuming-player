@@ -57,6 +57,10 @@ internal class HlsCompatibilityPreparer(
     private val logger = Logger.getLogger("tvbox.player.hls")
     private val adRules = AtomicReference<List<HlsAdRule>>(emptyList())
 
+    fun configureReadAhead(permitted: () -> Boolean) {
+        (progressivePreparer as? ProgressivePlaybackPreparer)?.readAhead = permitted
+    }
+
     fun updateAdRules(value: List<HlsAdRule>) {
         adRules.set(value.toList())
         logger.info("HLS ad rules updated count=${value.size}")

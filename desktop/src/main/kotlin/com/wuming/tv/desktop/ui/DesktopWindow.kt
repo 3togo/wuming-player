@@ -124,6 +124,8 @@ class DesktopWindow(
     }
 
     init {
+        val settings = com.wuming.tv.desktop.config.DesktopPlaybackSettings(playbackPreferences)
+        player?.configureReadAhead { settings.diskReadAhead && !settings.privateViewing }
         cards.add(catalog, CARD_VOD)
         cards.add(liveTv, CARD_LIVE)
         cards.add(cloudAccounts, CARD_ACCOUNTS)

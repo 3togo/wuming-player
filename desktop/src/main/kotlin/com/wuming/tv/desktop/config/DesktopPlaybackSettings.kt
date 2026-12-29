@@ -3,6 +3,10 @@ package com.wuming.tv.desktop.config
 import java.util.prefs.Preferences
 
 internal class DesktopPlaybackSettings(private val preferences: Preferences) {
+    var diskReadAhead: Boolean
+        get() = preferences.getBoolean("playback.diskReadAhead", false)
+        set(value) = preferences.putBoolean("playback.diskReadAhead", value)
+
     var privateViewing: Boolean
         get() = preferences.getBoolean("playback.privateViewing", false)
         set(value) = preferences.putBoolean("playback.privateViewing", value)

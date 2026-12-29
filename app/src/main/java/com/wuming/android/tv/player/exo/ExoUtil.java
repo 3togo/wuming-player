@@ -61,7 +61,10 @@ public class ExoUtil {
     }
 
     public static ExoPlayer buildPlayer(int decode, Player.Listener listener) {
-        PlaybackHealthMonitor health = new PlaybackHealthMonitor();
+        return buildPlayer(decode, listener, new PlaybackHealthMonitor());
+    }
+
+    public static ExoPlayer buildPlayer(int decode, Player.Listener listener, PlaybackHealthMonitor health) {
         ExoPlayer player = new ExoPlayer.Builder(App.get()).setLoadControl(buildLoadControl(health)).setTrackSelector(buildTrackSelector()).setRenderersFactory(buildRenderersFactory(getRenderMode(decode))).setMediaSourceFactory(buildMediaSourceFactory(health)).build();
         if (BuildConfig.DEBUG) player.addAnalyticsListener(new EventLogger());
         player.setAudioAttributes(AudioAttributes.DEFAULT, true);

@@ -6,8 +6,8 @@ import kotlin.math.min
 /**
  * Slow, bounded buffer adaptation driven by media downloaded while the loader is active.
  *
- * The controller owns only the soft low/high watermarks. Media3 still owns allocation, hard
- * limits and the final permission to load. Download margin is calculated from real buffer growth
+ * The controller sets progressive refill thresholds. The player enforces byte limits.
+ * Download margin is calculated from real buffer growth
  * plus real playhead movement, divided by the media that should be consumed at the selected
  * playback speed. Loader-off pulses, pauses, seeks and rebuffer intervals are excluded.
  */
@@ -88,6 +88,8 @@ class AdaptiveBufferController(private val config: Config) {
     private var lastControlAtMillis: Long = 0
     private var lastEvidenceAtMillis: Long = 0
     private var lastRebufferRealtimeMs: Long = 0
+    var repeatedStall = false
+        private set
     private var activeEvidenceMillis: Long = 0
     private var downloadMarginPermille: Int = 0
     private var hasDownloadMargin: Boolean = false
@@ -108,17 +110,18 @@ class AdaptiveBufferController(private val config: Config) {
             lastControlAtMillis = sample.nowMillis
             activeEvidenceMillis = 0L
         }
-        val resumeWatermark = resumeWatermarkUs()
+        val target = fillTargetUs(sample.playbackSpeed)
+        val resumeWatermark = refillThresholdUs(target)
         if (sample.bufferedDurationUs >= 0L) {
             if (!sample.playWhenReady) {
-                loading = sample.bufferedDurationUs < targetUs
+                loading = sample.bufferedDurationUs < target
             } else if (sample.bufferedDurationUs <= resumeWatermark) {
                 loading = true
-            } else if (sample.bufferedDurationUs >= targetUs) {
+            } else if (sample.bufferedDurationUs >= target) {
                 loading = false
             }
         }
-        return Decision(loading, resumeWatermark, targetUs, downloadMarginPermille, health(), action)
+        return Decision(loading, resumeWatermark, target, downloadMarginPermille, health(), action)
     }
 
     fun reset() {
@@ -129,6 +132,7 @@ class AdaptiveBufferController(private val config: Config) {
         lastControlAtMillis = 0L
         lastEvidenceAtMillis = 0L
         lastRebufferRealtimeMs = Long.MIN_VALUE
+        repeatedStall = false
         activeEvidenceMillis = 0L
         downloadMarginPermille = 0
         hasDownloadMargin = false
@@ -139,15 +143,27 @@ class AdaptiveBufferController(private val config: Config) {
 
     fun targetUs(): Long = targetUs
 
-    fun resumeWatermarkUs(): Long {
-        val recoveryReserveUs = targetUs - config.baseTargetUs
-        return config.baseResumeUs + recoveryReserveUs / 2L
+    // Preserve a viewing-time reserve at high speed, within the existing media and RAM caps.
+    private fun fillTargetUs(speed: Float): Long =
+        min(config.maximumTargetUs, (targetUs * max(1.0, speed.toDouble())).toLong())
+
+    @JvmOverloads
+    fun resumeWatermarkUs(speed: Float = 1f): Long = refillThresholdUs(fillTargetUs(speed))
+
+    private fun refillThresholdUs(target: Long): Long {
+        // Limit idle time even with a high user setting. After weak windows or a stall,
+        // replace the reserve earlier, but still batch loads to avoid rapid cycling.
+        val recovering = targetUs > config.baseTargetUs || weakWindows > 0
+        val gap = if (recovering) min(target / 6, 3 * SECOND_US) else min(target / 5, 6 * SECOND_US)
+        return max(config.baseResumeUs, target - gap)
     }
 
     private fun observeRebuffer(sample: Sample): Action {
         if (!sample.rebuffering || sample.lastRebufferRealtimeMs <= 0L || sample.lastRebufferRealtimeMs == lastRebufferRealtimeMs) {
             return Action.NONE
         }
+        repeatedStall = lastRebufferRealtimeMs > 0 &&
+            sample.lastRebufferRealtimeMs - lastRebufferRealtimeMs in 1L..REPEAT_WINDOW_MS
         lastRebufferRealtimeMs = sample.lastRebufferRealtimeMs
         val previous = targetUs
         targetUs = min(config.maximumTargetUs, targetUs + REBUFFER_STEP_US)
@@ -197,7 +213,9 @@ class AdaptiveBufferController(private val config: Config) {
             weakWindows = 0
         }
         lastEvidenceAtMillis = nowMillis
-        val smooth = downloadMarginPermille >= SMOOTH_MARGIN_PERMILLE && bufferedDurationUs >= resumeWatermarkUs()
+        // Earlier refills must not prevent a sustained healthy connection from shedding reserve.
+        val recoveryFloor = config.baseResumeUs + (targetUs - config.baseTargetUs) / 2
+        val smooth = downloadMarginPermille >= SMOOTH_MARGIN_PERMILLE && bufferedDurationUs >= recoveryFloor
         val weak = hasDownloadMargin && downloadMarginPermille < WEAK_MARGIN_PERMILLE && bufferedDurationUs < targetUs
         smoothWindows = if (smooth) min(SMOOTH_WINDOWS_TO_LOWER, smoothWindows + 1) else 0
         weakWindows = if (weak) min(WEAK_WINDOWS_TO_RAISE, weakWindows + 1) else 0
@@ -273,6 +291,7 @@ class AdaptiveBufferController(private val config: Config) {
         private const val WEAK_WINDOWS_TO_RAISE = 2
         private const val SMOOTH_WINDOWS_TO_LOWER = 6
         private const val TARGET_STEP_US = 5L * SECOND_US
+        private const val REPEAT_WINDOW_MS = 60_000L
         private const val REBUFFER_STEP_US = 10L * SECOND_US
     }
 }

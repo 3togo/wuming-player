@@ -12,6 +12,7 @@ import androidx.media3.exoplayer.upstream.DefaultAllocator
 import com.wuming.android.tv.App
 import com.wuming.android.tv.utils.AppLog
 import com.wuming.tv.core.playback.AdaptiveBufferController
+import com.wuming.tv.core.playback.PlaybackReadiness
 import com.wuming.tv.core.playback.PlaybackTransportPlan
 import java.util.function.LongSupplier
 import java.util.function.Supplier
@@ -28,13 +29,15 @@ internal class SmoothnessLoadControl private constructor(
 ) : DefaultLoadControl(
     allocator, milliseconds(config.baseResumeUs), DEFAULT_MIN_BUFFER_FOR_LOCAL_PLAYBACK_MS,
     milliseconds(config.maximumTargetUs), DEFAULT_MAX_BUFFER_FOR_LOCAL_PLAYBACK_MS,
-    START_PLAYBACK_MS, DEFAULT_BUFFER_FOR_PLAYBACK_FOR_LOCAL_PLAYBACK_MS,
-    RESUME_AFTER_REBUFFER_MS, DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_FOR_LOCAL_PLAYBACK_MS,
+    PlaybackReadiness.START_MS, DEFAULT_BUFFER_FOR_PLAYBACK_FOR_LOCAL_PLAYBACK_MS,
+    PlaybackReadiness.REBUFFER_MS, DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_FOR_LOCAL_PLAYBACK_MS,
     initialTargetBytes, false, false, DEFAULT_BACK_BUFFER_DURATION_MS,
     DEFAULT_RETAIN_BACK_BUFFER_FROM_KEYFRAME,
 ) {
+    private val readiness = PlaybackReadiness()
     private val controller = AdaptiveBufferController(config)
     private var targetBytes = initialTargetBytes
+    private var rangeHeadroom = 0L
     private var nextMemoryCheckMs = 0L
     private val period = Timeline.Period()
     private val window = Timeline.Window()
@@ -60,7 +63,9 @@ internal class SmoothnessLoadControl private constructor(
         super.onPrepared(playerId)
         if (playerId != PlayerId.PRELOAD) {
             resetAdaptiveState()
-            targetBytes = minOf(initialTargetBytes, memory.get().initialBytes())
+            val current = memory.get()
+            targetBytes = minOf(initialTargetBytes, current.initialBytes())
+            rangeHeadroom = current.rangeHeadroomBytes(targetBytes)
             nextMemoryCheckMs = clock.asLong + MEMORY_CHECK_INTERVAL_MS
             allocator.setTargetBufferSize(targetBytes)
         }
@@ -78,7 +83,8 @@ internal class SmoothnessLoadControl private constructor(
         val media3Decision = super.shouldContinueLoading(parameters)
         // Media3 shares the backing allocator with preloads, but its load control
         // budgets allocations per player. Keep our adaptive cap per player too.
-        val byteLimitReached = getAllocator(parameters.playerId).totalBytesAllocated >= targetBytes
+        val allocated = getAllocator(parameters.playerId).totalBytesAllocated
+        val byteLimitReached = allocated >= targetBytes
         // Preload callbacks share this load control but must not reset or advance
         // the active video's adaptive hysteresis state.
         if (parameters.playerId == PlayerId.PRELOAD) return media3Decision && !byteLimitReached
@@ -89,16 +95,21 @@ internal class SmoothnessLoadControl private constructor(
             return loaderActive
         }
         if (!adaptiveActive || activePeriodUid != periodUid) {
-            controller.reset()
+            resetAdaptiveState()
             adaptiveActive = true
             activePeriodUid = periodUid
             loaderActive = media3Decision
         }
-        val decision = controller.update(AdaptiveBufferController.Sample(clock.asLong,
+        val now = clock.asLong
+        val decision = controller.update(AdaptiveBufferController.Sample(now,
             parameters.bufferedDurationUs, parameters.playbackPositionUs, parameters.playbackSpeed,
             parameters.playWhenReady, parameters.rebuffering, parameters.lastRebufferRealtimeMs), loaderActive)
-        health.record(SystemClock.elapsedRealtime(), decision.downloadMarginPermille,
+        health.record(now, decision.downloadMarginPermille,
             parameters.lastRebufferRealtimeMs)
+        val playableMs = PlaybackReadiness.playableMs(parameters.bufferedDurationUs, parameters.playbackSpeed)
+        health.recordBufferLimit(now, playableMs,
+            com.wuming.tv.core.playback.PlaybackBufferBudget.nearlyFull(allocated, targetBytes),
+            parameters.playWhenReady, rangeHeadroom, minOf(allocated, targetBytes), parameters.playbackPositionUs)
         val previous = loaderActive
         // One time hysteresis loop lets a recovery refill reach its adaptive watermark.
         // The configured maximum and RAM byte budget remain hard limits.
@@ -106,6 +117,8 @@ internal class SmoothnessLoadControl private constructor(
         if (decision.action != AdaptiveBufferController.Action.NONE || loaderActive != previous) {
             AppLog.i(TAG, "event=" + event(decision, loaderActive, previous)
                 + ",bufferedMs=" + parameters.bufferedDurationUs / 1_000L
+                + ",playableMs=" + playableMs
+                + ",byteLimitReached=" + byteLimitReached
                 + ",resumeMs=" + decision.resumeWatermarkUs / 1_000L
                 + ",targetMs=" + decision.targetUs / 1_000L
                 + ",marginPermille=" + decision.downloadMarginPermille
@@ -113,16 +126,36 @@ internal class SmoothnessLoadControl private constructor(
         }
         return loaderActive
     }
-    override fun shouldStartPlayback(parameters: LoadControl.Parameters): Boolean =
-        super.shouldStartPlayback(parameters) ||
-            (parameters.bufferedDurationUs > 0L &&
-                getAllocator(parameters.playerId).totalBytesAllocated >= targetBytes)
+    override fun shouldStartPlayback(parameters: LoadControl.Parameters): Boolean {
+        val atLimit = parameters.bufferedDurationUs > 0L &&
+            getAllocator(parameters.playerId).totalBytesAllocated >= targetBytes
+        if (!adaptiveActive || parameters.playerId == PlayerId.PRELOAD ||
+            parameters.mediaPeriodId.periodUid != activePeriodUid || parameters.targetLiveOffsetUs != C.TIME_UNSET) {
+            return atLimit || super.shouldStartPlayback(parameters)
+        }
+        val speed = parameters.playbackSpeed
+        val target = readiness.targetUs(clock.asLong, parameters.playbackPositionUs,
+            parameters.bufferedDurationUs, speed, parameters.rebuffering, controller.resumeWatermarkUs(speed),
+            controller.repeatedStall)
+        val ready = atLimit || parameters.bufferedDurationUs >= target
+        if (ready) readiness.reset()
+        val targetMs = if (ready) 0L else target / 1_000L
+        if (health.startTargetMs != targetMs) {
+            health.startTargetMs = targetMs
+            AppLog.i(TAG, "event=readiness,ready=$ready,rebuffering=" + parameters.rebuffering
+                + ",targetMs=" + target / 1_000L + ",byteLimitReached=" + atLimit
+                + ",playableMs=" + PlaybackReadiness.playableMs(parameters.bufferedDurationUs, speed))
+        }
+        return ready
+    }
 
     private fun checkMemory() {
         val now = clock.asLong
         if (now < nextMemoryCheckMs) return
         nextMemoryCheckMs = now + MEMORY_CHECK_INTERVAL_MS
-        val constrainedBytes = memory.get().constrainBytes(targetBytes)
+        val current = memory.get()
+        rangeHeadroom = current.rangeHeadroomBytes(targetBytes)
+        val constrainedBytes = current.constrainBytes(targetBytes)
         if (constrainedBytes != targetBytes) {
             targetBytes = constrainedBytes
             allocator.setTargetBufferSize(targetBytes)
@@ -143,6 +176,7 @@ internal class SmoothnessLoadControl private constructor(
     }
     private fun resetAdaptiveState() {
         controller.reset()
+        readiness.reset()
         health.clear()
         activePeriodUid = null
         adaptiveActive = false
@@ -150,8 +184,6 @@ internal class SmoothnessLoadControl private constructor(
     }
     companion object {
         private const val TAG = "AdaptiveBuffer"
-        private const val START_PLAYBACK_MS = 3_000
-        private const val RESUME_AFTER_REBUFFER_MS = 8_000
         private const val MEMORY_CHECK_INTERVAL_MS = 5_000L
         @JvmStatic fun bufferBudgetBytes(heapBytes: Long): Int =
             PlaybackBufferBudget.Memory(heapBytes, 0, -1, 0, false, false).initialBytes()

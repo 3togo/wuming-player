@@ -49,6 +49,27 @@ public class SmoothnessLoadControlInstrumentedTest {
     }
 
     @Test
+    public void shortFullSampleBufferAllowsIdleRangesButNeverRaisesTheSampleCap() {
+        try (Harness h = new Harness("https://example.test/video.mp4", memory(128, 16, false))) {
+            h.allocateMiB(28);
+            assertTrue(h.control.shouldContinueLoading(h.parameters(3, false)));
+            assertEquals(0, h.health.rangeReserveBytes(h.now.get(), 10L * MIB, 5, 16L * MIB));
+            h.allocateMiB(1);
+            assertTrue(h.control.shouldContinueLoading(h.parameters(3, false)));
+            assertEquals(24L * MIB, h.health.rangeReserveBytes(h.now.get(), 10L * MIB, 5, 16L * MIB));
+            h.allocateMiB(3);
+            assertFalse(h.control.shouldContinueLoading(h.parameters(3, false)));
+            assertEquals(24L * MIB, h.health.rangeReserveBytes(h.now.get(), 10L * MIB, 5, 16L * MIB));
+            h.memory.set(memory(128, 90, true));
+            h.now.addAndGet(5000);
+            assertFalse(h.control.shouldContinueLoading(h.parameters(3, false)));
+            assertEquals(14L * MIB, h.health.rangeReserveBytes(h.now.get(), 10L * MIB, 5, 16L * MIB));
+            h.control.onStopped(h.playerId);
+            assertEquals(0, h.health.rangeReserveBytes(h.now.get(), 10L * MIB, 5, 16L * MIB));
+        }
+    }
+
+    @Test
     public void memoryPressureLowersBothLoadingAndPlaybackStartThresholds() {
         try (Harness h = new Harness("https://example.test/video.mp4", memory(128, 80, false))) {
             h.allocateMiB(8);
@@ -69,10 +90,42 @@ public class SmoothnessLoadControlInstrumentedTest {
             h.allocateMiB(4);
             assertFalse(h.control.shouldContinueLoading(h.parameters(2, true)));
             h.releaseMiB(2);
-            // Recovery raises the watermark from 9s to 14s. Media3 still waits for 9s here.
+            // Recovery raises the refill threshold to 27s. Media3 still waits for 9s here.
             assertTrue(h.control.shouldContinueLoading(h.parameters(13, false)));
             assertTrue(h.control.shouldContinueLoading(h.parameters(16, false)));
             assertFalse(h.control.shouldContinueLoading(h.parameters(36, false)));
+        }
+    }
+
+    @Test
+    public void marginalFillExtendsOnlyProgressiveReadinessAndReportsTheTarget() {
+        try (Harness h = new Harness("https://example.test/video.mp4", memory(128, 32, false))) {
+            h.control.shouldContinueLoading(h.parameters(0, false));
+            assertFalse(h.control.shouldStartPlayback(h.parameters(0, false)));
+            h.now.addAndGet(3000);
+            assertFalse(h.control.shouldStartPlayback(h.parameters(3, false)));
+            assertEquals(5000L, h.health.getStartTargetMs());
+            h.now.addAndGet(2000);
+            assertTrue(h.control.shouldStartPlayback(h.parameters(4, false)));
+            assertEquals(0L, h.health.getStartTargetMs());
+            h.control.shouldContinueLoading(h.parameters(0, true));
+            assertFalse(h.control.shouldStartPlayback(h.parameters(0, true)));
+            h.now.addAndGet(8000);
+            assertTrue(h.control.shouldStartPlayback(h.parameters(8, true)));
+            h.control.shouldContinueLoading(h.parameters(0, true, 20_000L));
+            assertFalse(h.control.shouldStartPlayback(h.parameters(0, true, 20_000L)));
+            h.now.addAndGet(8000);
+            assertFalse(h.control.shouldStartPlayback(h.parameters(8, true, 20_000L)));
+            assertEquals(12000L, h.health.getStartTargetMs());
+            h.control.onStopped(h.playerId);
+            assertEquals(0L, h.health.getStartTargetMs());
+        }
+        try (Harness h = new Harness("https://example.test/video.m3u8", memory(128, 32, false))) {
+            h.control.shouldContinueLoading(h.parameters(0, false));
+            assertFalse(h.control.shouldStartPlayback(h.parameters(0, false)));
+            h.now.addAndGet(3000);
+            assertTrue(h.control.shouldStartPlayback(h.parameters(3, false)));
+            assertEquals(0L, h.health.getStartTargetMs());
         }
     }
 
@@ -100,6 +153,7 @@ public class SmoothnessLoadControlInstrumentedTest {
         final PlayerId playerId = new PlayerId("buffer-test");
         final AtomicLong now = new AtomicLong(1_000L);
         final AtomicReference<PlaybackBufferBudget.Memory> memory;
+        final PlaybackHealthMonitor health = new PlaybackHealthMonitor();
         final SmoothnessLoadControl control;
         final Allocator allocator;
         final Timeline timeline;
@@ -107,7 +161,7 @@ public class SmoothnessLoadControlInstrumentedTest {
 
         Harness(String uri, PlaybackBufferBudget.Memory snapshot) {
             memory = new AtomicReference<>(snapshot);
-            control = new SmoothnessLoadControl(1, memory::get, now::get);
+            control = new SmoothnessLoadControl(1, memory::get, now::get, health);
             control.onPrepared(playerId);
             allocator = control.getAllocator(playerId);
             timeline = new SinglePeriodTimeline(300_000_000L, true, false, false,
@@ -115,10 +169,14 @@ public class SmoothnessLoadControlInstrumentedTest {
         }
 
         LoadControl.Parameters parameters(int bufferedSeconds, boolean rebuffering) {
+            return parameters(bufferedSeconds, rebuffering, rebuffering ? 1_000L : C.TIME_UNSET);
+        }
+
+        LoadControl.Parameters parameters(int bufferedSeconds, boolean rebuffering, long lastRebufferMs) {
             return new LoadControl.Parameters(playerId, timeline,
                     new MediaSource.MediaPeriodId(timeline.getUidOfPeriod(0)),
                     0L, bufferedSeconds * 1_000_000L, 1f, true, rebuffering,
-                    C.TIME_UNSET, rebuffering ? 1_000L : C.TIME_UNSET);
+                    C.TIME_UNSET, lastRebufferMs);
         }
 
         void allocateMiB(int size) {

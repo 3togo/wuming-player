@@ -1,10 +1,12 @@
 package com.wuming.android.tv.ui.base
 
+import com.wuming.tv.core.playback.PlaybackReadiness
+
 /** Estimates readiness from buffer growth, with a provisional countdown before measurable growth. */
 class BufferingCountdown {
     companion object {
-        const val INITIAL_TARGET_MILLIS = 3_000L
-        const val REBUFFER_TARGET_MILLIS = 8_000L
+        const val INITIAL_TARGET_MILLIS = PlaybackReadiness.START_MS.toLong()
+        const val REBUFFER_TARGET_MILLIS = PlaybackReadiness.REBUFFER_MS.toLong()
         const val DEFAULT_ETA_SECONDS = 60L
         const val UNKNOWN_ETA = -1L
     }

@@ -1,6 +1,7 @@
 package com.wuming.android.tv.player.exo;
 
 import com.wuming.tv.core.playback.PlaybackTransportPlan;
+import com.wuming.tv.core.playback.DiskReadAhead;
 import com.wuming.tv.core.playback.OpenDrivePlaybackHints;
 
 import static androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory.FLAG_ENABLE_HDMV_DTS_AUDIO_STREAMS;
@@ -134,7 +135,10 @@ public class MediaSourceFactory implements MediaSource.Factory {
             if (genericParallel
                     && plan.cachePolicy() == PlaybackTransportPlan.CachePolicy.WRITE_THROUGH) {
                 if (hasLiveCacheHeadroom()) {
-                    source = getWriteThroughCacheDataSource(source);
+                    boolean allowAhead = DiskReadAhead.eligible(plan)
+                            && mediaItem.localConfiguration != null
+                            && mediaItem.localConfiguration.drmConfiguration == null;
+                    source = runtimeCache(source, allowAhead);
                 } else {
                     android.util.Log.w("MediaSourceFactory",
                             "Skipping live cache writes because storage is low");
@@ -145,7 +149,7 @@ public class MediaSourceFactory implements MediaSource.Factory {
             source = traced(source);
             if (plan.cachePolicy() == PlaybackTransportPlan.CachePolicy.WRITE_THROUGH) {
                 if (hasLiveCacheHeadroom()) {
-                    source = getWriteThroughCacheDataSource(source);
+                    source = runtimeCache(source, false);
                 } else {
                     android.util.Log.w("MediaSourceFactory",
                             "Skipping live cache writes because storage is low");
@@ -332,17 +336,23 @@ public class MediaSourceFactory implements MediaSource.Factory {
         return factory;
     }
 
-    private DataSource.Factory getWriteThroughCacheDataSource(
-            DataSource.Factory upstreamFactory) {
+    private DataSource.Factory runtimeCache(
+            DataSource.Factory upstreamFactory, boolean allowAhead) {
         // SimpleCache scans its index on first use. Keep that I/O on Media3's loader thread rather
         // than the UI thread where the MediaSource is constructed.
         return () -> {
             try {
-                return new CacheDataSource.Factory()
+                CacheDataSource.Factory factory = new CacheDataSource.Factory()
                         .setCache(getCache())
-                        .setUpstreamDataSourceFactory(upstreamFactory)
-                        .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
-                        .createDataSource();
+                        .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR);
+                if (allowAhead && DiskReadAheadSource.available()) {
+                    // Read existing spans, but avoid writing the same bytes to two disk caches.
+                    factory.setCacheWriteDataSinkFactory(null);
+                    factory.setUpstreamDataSourceFactory(() -> new DiskReadAheadSource(upstreamFactory, health));
+                } else {
+                    factory.setUpstreamDataSourceFactory(upstreamFactory);
+                }
+                return factory.createDataSource();
             } catch (RuntimeException error) {
                 // IGNORE_CACHE_ON_ERROR handles read/write errors only after construction.
                 // A locked or unavailable cache directory must not prevent network playback.
@@ -373,7 +383,7 @@ public class MediaSourceFactory implements MediaSource.Factory {
     private static boolean hasLiveCacheHeadroom() {
         File cacheDir = Path.exo();
         File checkDir = cacheDir.exists() ? cacheDir : cacheDir.getParentFile();
-        return checkDir != null && checkDir.getUsableSpace() > 384L * 1024 * 1024;
+        return checkDir != null && checkDir.getUsableSpace() > DiskReadAhead.RESERVE;
     }
 
     private static synchronized SimpleCache getCache() {

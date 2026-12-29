@@ -20,6 +20,10 @@ open class PlayerSettings {
             Prefers.put(SettingsSchema.BUFFER, buffer)
         }
 
+        var diskReadAhead: Boolean
+            get() = Prefers.getBoolean(SettingsSchema.DISK_READ_AHEAD, false)
+            set(value) = Prefers.put(SettingsSchema.DISK_READ_AHEAD, value)
+
         @JvmStatic
         fun getSpeed(): Float = Math.min(Math.max(Prefers.getFloat(SettingsSchema.SPEED, 3f), 2f), 5f)
 

@@ -795,9 +795,11 @@ public class VideoActivity extends BaseVideoActivity implements CustomKeyDown.Li
             bufferedDuration = Math.max(0L,
                     current.getBufferedPosition() - current.getCurrentPosition());
         }
-        long target = mPlaybackWasReady
-                ? BufferingCountdown.REBUFFER_TARGET_MILLIS
-                : BufferingCountdown.INITIAL_TARGET_MILLIS;
+        long target = manager == null ? 0L : manager.startTargetMs();
+        if (target <= 0L) {
+            target = mPlaybackWasReady ? BufferingCountdown.REBUFFER_TARGET_MILLIS
+                    : BufferingCountdown.INITIAL_TARGET_MILLIS;
+        }
         BufferingCountdown.Status status = mBufferingCountdown.update(
                 SystemClock.elapsedRealtime(), bufferedDuration, target);
         mBufferingStatus = getString(R.string.buffer_status_eta, status.etaSeconds());
