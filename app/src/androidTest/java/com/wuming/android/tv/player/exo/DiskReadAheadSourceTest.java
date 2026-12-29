@@ -30,6 +30,7 @@ public class DiskReadAheadSourceTest {
     private final AtomicInteger checks = new AtomicInteger();
     private final PlaybackHealthMonitor health = new PlaybackHealthMonitor();
     private boolean noStore;
+    private boolean delaySecondPart;
 
     private DiskReadAheadSource reader() {
         File storage = new File(directory.getRoot().getPath()) {
@@ -110,7 +111,8 @@ public class DiskReadAheadSourceTest {
     }
 
     @Test(timeout = 15000)
-    public void fullRangesAndLimitedSamplesCanStartABurstBeforeAStall() throws Exception {
+    public void delayedRangeCanStartABurstBeforeAStall() throws Exception {
+        delaySecondPart = true;
         nextBatch = new CountDownLatch(3); // 8 MiB pending leaves three 2 MiB slots under pressure.
         DiskReadAheadSource source = reader();
         try {
@@ -120,7 +122,7 @@ public class DiskReadAheadSourceTest {
                 if (position == 4 * MIB) {
                     assertTrue(firstBatch.await(4, TimeUnit.SECONDS));
                     health.recordBufferLimit(SystemClock.elapsedRealtime(), 400, true, true, 0,
-                            4 * MIB, 19_000_000);
+                            4 * MIB, 2_000_000);
                 }
                 if (position == 6 * MIB) assertTrue(nextBatch.await(4, TimeUnit.SECONDS));
                 int n = source.read(block, 0, Math.min(block.length, 8 * MIB - position));
@@ -162,6 +164,15 @@ public class DiskReadAheadSourceTest {
                     "Cache-Control", List.of(noStore ? "no-store" : "public"));
         }
         @Override public int read(byte[] data, int start, int length) {
+            // Model a worker delay hidden by the preceding buffered range.
+            if (delaySecondPart && spec.position == 6L * MIB && offset == spec.position) {
+                try {
+                    TimeUnit.MILLISECONDS.sleep(600);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    return C.RESULT_END_OF_INPUT;
+                }
+            }
             int n = (int) Math.min(length, spec.position + spec.length - offset);
             if (n <= 0) return C.RESULT_END_OF_INPUT;
             for (int i = 0; i < n; i++) data[start + i] = (byte) (offset++ % 251);

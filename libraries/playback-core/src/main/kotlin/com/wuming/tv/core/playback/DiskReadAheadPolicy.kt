@@ -11,6 +11,10 @@ class DiskReadAheadPolicy(
     private var proactive: PlaybackHealthMonitor.Burst? = null
     private var credit = 0L
     private var receivedData = false
+    // Per open source. A seek must not inherit a warning from an abandoned range.
+    private var warningMs = 0L
+    private var fullAtMs = 0L
+    private var fullTarget = 0L
     private var lastGap: Long? = null
     private var fillUntil = openedAt
     private var peakBytes = 0L
@@ -23,19 +27,34 @@ class DiskReadAheadPolicy(
 
     internal fun now() = clockMs.asLong
 
-    /** A range worker can wait for the network while earlier bytes keep the decoder busy.
-     * Only count a major interruption here. Smaller waits may overlap the foreground read. */
+    /** A short worker delay can overlap the foreground read. Use it as an early
+     * warning without counting it twice toward reactive activation. */
     fun recoveredRange(waitMs: Long) {
-        if (!activated && receivedData && waitMs >= LONG_GAP_MS) networkRead(waitMs)
+        if (activated || !receivedData || slowStorage || waitMs < GAP_MS) return
+        if (waitMs >= LONG_GAP_MS) networkRead(waitMs) else warningMs = now()
+    }
+
+    /** A previously full queue has lost half its coverage while a request is outstanding.
+     * Ignore startup ramp-up, target changes and old observations. */
+    fun pendingRange(target: Long, readyBytes: Long) {
+        if (activated || slowStorage || proactive != null || target != fullTarget ||
+            fullAtMs == 0L || readyBytes > target / 2) return
+        val time = now()
+        if (time - fullAtMs in 0..PlaybackHealthMonitor.FRESH_MILLIS) {
+            warningMs = time
+            fullAtMs = 0
+        }
     }
 
     fun networkRead(waitMs: Long) {
         // The first byte can include ordinary server setup. Treat that as a warning unless
         // it costs an entire recovery buffer. Once flowing, a shorter gap is significant.
-        val threshold = if (receivedData) LONG_GAP_MS else PlaybackReadiness.REBUFFER_MS.toLong()
+        val flowing = receivedData
         receivedData = true
         if (waitMs < GAP_MS || slowStorage) return
         val now = now()
+        val threshold = if (flowing) LONG_GAP_MS else PlaybackReadiness.REBUFFER_MS.toLong()
+        if (flowing) warningMs = now
         val previous = lastGap
         if (waitMs >= threshold || previous != null && now - previous in 0..REPEAT_MS) {
             fillUntil = now + HOLD_MS
@@ -46,7 +65,11 @@ class DiskReadAheadPolicy(
     /** Called by the ordered reader only after the in-memory range queue has filled. */
     fun offerProactive(health: PlaybackHealthMonitor, rangeBytes: Long) {
         if (activated || slowStorage || proactive != null) return
-        val grant = health.claimBurst(now(), rangeBytes) ?: return
+        val time = now()
+        fullAtMs = time
+        fullTarget = rangeBytes
+        if (warningMs == 0L || time < fillUntil) return
+        val grant = health.claimBurst(time, rangeBytes, warningMs) ?: return
         proactive = grant
         credit = grant.bytes
     }

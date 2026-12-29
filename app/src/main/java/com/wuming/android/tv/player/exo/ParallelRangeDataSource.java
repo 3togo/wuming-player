@@ -830,7 +830,11 @@ final class ParallelRangeDataSource implements DataSource {
         for (int index = partIndex; index < parts.size(); index++) {
             Part pending = parts.get(index);
             // Never queue speculative requests ahead of a missing or in-flight part.
-            if (early && !pending.fullyBuffered()) return;
+            if (early && !pending.fullyBuffered()) {
+                // Only contiguous bytes before the first hole can protect playback.
+                if (reserveUsed) diskPolicy.pendingRange(reserve, pendingBytes + pending.readableBytes());
+                return;
+            }
             pendingBytes += pending.remaining;
         }
         long unscheduledBytes = bytesRemaining - pendingBytes;
@@ -1418,8 +1422,12 @@ final class ParallelRangeDataSource implements DataSource {
             return bufferComplete && !closed && bufferFailure == null;
         }
 
-        private synchronized boolean hasReadableData() {
-            return bufferPosition < bufferedBytes;
+        private synchronized int readableBytes() {
+            return bufferedBytes - bufferPosition;
+        }
+
+        private boolean hasReadableData() {
+            return readableBytes() > 0;
         }
 
         private synchronized boolean alignBufferedPosition(long consumed) {

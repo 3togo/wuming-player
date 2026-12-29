@@ -7,8 +7,6 @@ class PlaybackHealthMonitor {
     companion object {
         private const val MAX_BURST_BYTES = 64L * PlaybackBufferBudget.MIB
         private const val MIN_BYTES_PER_SECOND = 4L * PlaybackBufferBudget.MIB
-        // Let two recovery windows pass before committing flash on a new video.
-        private const val BURST_START_US = 2L * PlaybackReadiness.REBUFFER_MS * 1000
         @JvmField val FRESH_MILLIS = TimeUnit.SECONDS.toMillis(10)
     }
     private val LOCK = Any()
@@ -22,6 +20,7 @@ class PlaybackHealthMonitor {
     private var sampleShortfall = 0L
     private var minimumBuffer = false
     private var playedUs = 0L
+    private var constrainedSinceMs = 0L
     private var burst: Burst? = null
 
     // One claim across range reopens and seeks. A pause or period change cancels unused credit.
@@ -49,6 +48,7 @@ class PlaybackHealthMonitor {
                 sampleShortfall = 0
                 burst?.observedAtMs = 0
             } else if (nearLimit && playableMs > 0) {
+                if (!freshLimit(nowMs)) constrainedSinceMs = nowMs
                 cappedAtMs = nowMs
                 minimumBuffer = sampleBytes <= PlaybackBufferBudget.MIN_BYTES
                 // Estimate consumption at the current playback speed from compressed samples.
@@ -61,10 +61,10 @@ class PlaybackHealthMonitor {
         }
     }
 
-    internal fun claimBurst(nowMs: Long, rangeBytes: Long): Burst? = synchronized(LOCK) {
+    internal fun claimBurst(nowMs: Long, rangeBytes: Long, warningMs: Long): Burst? = synchronized(LOCK) {
         // Give RAM refill and startup priority. Count the entire range target as available.
         if (burst != null || rebufferId != 0L || !freshLimit(nowMs) || rangeBytes <= 0 ||
-            playedUs < BURST_START_US) return null
+            playedUs <= 0 || warningMs < constrainedSinceMs || nowMs - warningMs !in 0..FRESH_MILLIS) return null
         val missing = sampleShortfall - rangeBytes
         if (missing <= 0) return null
         // The reader consumes part of the burst while it fills. Bound cumulative writes,
@@ -115,6 +115,7 @@ class PlaybackHealthMonitor {
             burst = null
             minimumBuffer = false
             playedUs = 0
+            constrainedSinceMs = 0
             sampleShortfall = 0
             rangeHeadroom = 0
         }

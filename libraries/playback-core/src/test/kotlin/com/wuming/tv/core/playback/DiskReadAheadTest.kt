@@ -234,10 +234,74 @@ class DiskReadAheadTest {
         assertTrue(media.closed.await(2, TimeUnit.SECONDS))
     }
 
+    private fun DiskReadAheadPolicy.warnAfterFlow() {
+        networkRead(5)
+        recoveredRange(600)
+    }
+
+    @Test fun healthyPlaybackNeverSpendsCreditAndARecoveredDipCanStartEarly() {
+        var now = 1000L
+        val policy = DiskReadAheadPolicy({ now })
+        val health = PlaybackHealthMonitor()
+        fun observe(position: Long) {
+            health.recordBufferLimit(now, 400, true, true, 0, PlaybackBufferBudget.MIN_BYTES, position)
+            policy.offerProactive(health, 14 * mib)
+        }
+        policy.networkRead(700) // Initial server setup is not a degradation.
+        policy.pendingRange(14 * mib, 2 * mib) // No full reserve yet.
+        observe(1_000_000)
+        policy.pendingRange(14 * mib, 7 * mib + 1)
+        policy.pendingRange(12 * mib, 4 * mib) // Changed window size.
+        policy.recoveredRange(499)
+        now += 500
+        observe(1_500_000)
+        assertFalse(policy.shouldFill())
+        policy.pendingRange(14 * mib, 7 * mib)
+        assertFalse(policy.shouldFill()) // Still waiting for the queue to recover.
+        now += 500
+        observe(2_000_000)
+        assertTrue(policy.shouldFill())
+        assertFalse(policy.activated)
+        assertEquals(64 * mib, policy.writeLimit(Int.MAX_VALUE).toLong())
+    }
+
+    @Test fun warningExpiresOnPauseOrStalenessAndDoesNotFollowASeek() {
+        var now = 1000L
+        val health = PlaybackHealthMonitor()
+        fun sample(playing: Boolean = true) {
+            health.recordBufferLimit(now, 400, true, playing, 0, PlaybackBufferBudget.MIN_BYTES, 90_000_000)
+        }
+        val policy = DiskReadAheadPolicy({ now })
+        sample()
+        policy.offerProactive(health, 14 * mib)
+        assertFalse(policy.shouldFill())
+        policy.warnAfterFlow()
+        val reopened = DiskReadAheadPolicy({ now })
+        reopened.offerProactive(health, 14 * mib)
+        assertFalse(reopened.shouldFill())
+        now++
+        sample(false)
+        now++
+        sample()
+        policy.offerProactive(health, 14 * mib)
+        assertFalse(policy.shouldFill())
+        policy.recoveredRange(600)
+        repeat(3) {
+            now += 4000
+            sample()
+        }
+        policy.offerProactive(health, 14 * mib)
+        assertFalse(policy.shouldFill())
+        policy.recoveredRange(500)
+        policy.offerProactive(health, 14 * mib)
+        assertTrue(policy.shouldFill())
+    }
+
     @Test fun proactiveBudgetCountsWritesAcrossDrainAndReopenUntilNewPlayback() {
         val monitor = PlaybackHealthMonitor()
         val policy = DiskReadAheadPolicy({ 1000L })
         monitor.recordBufferLimit(1000, 3000, true, true, 0, 24 * PlaybackBufferBudget.MIB, 16_000_000)
+        policy.warnAfterFlow()
         // 8 MiB/s, with 24 MiB of samples and 24 MiB of ranges, leaves 16 MiB missing.
         policy.offerProactive(monitor, 24 * mib)
         assertTrue(policy.shouldFill())
@@ -249,6 +313,7 @@ class DiskReadAheadTest {
         policy.diskWrite(1, 1)
         assertFalse(policy.shouldFill())
         val reopened = DiskReadAheadPolicy({ 1000L })
+        reopened.warnAfterFlow()
         reopened.offerProactive(monitor, 24 * mib)
         assertFalse(reopened.shouldFill())
         policy.networkRead(5)
@@ -276,7 +341,8 @@ class DiskReadAheadTest {
             policy.offerProactive(monitor, 24 * mib)
             assertFalse(policy.shouldFill())
         }
-        sample(24, 2500, 15_999_999)
+        sample(24, 2500, 0)
+        policy.warnAfterFlow()
         checkOff()
         sample(24, 5000)
         checkOff()
@@ -288,6 +354,7 @@ class DiskReadAheadTest {
         now += PlaybackHealthMonitor.FRESH_MILLIS + 1
         checkOff()
         sample(24, 2500)
+        policy.networkRead(500)
         policy.offerProactive(monitor, 24 * mib)
         assertTrue(policy.shouldFill())
         now += PlaybackHealthMonitor.FRESH_MILLIS + 1
@@ -310,6 +377,7 @@ class DiskReadAheadTest {
         assertFalse(policy.shouldFill())
         monitor.recordBufferLimit(time, 420, true, true, 0, PlaybackBufferBudget.MIN_BYTES, time * 1000)
         repeat(120) { tick() }
+        policy.warnAfterFlow()
         policy.offerProactive(monitor, 14 * mib)
         assertTrue(policy.shouldFill())
         policy.diskWrite(65536, 100_000_000)
@@ -323,6 +391,7 @@ class DiskReadAheadTest {
         val policy = DiskReadAheadPolicy({ 1000L })
         val media = Media()
         DiskReadAhead.open(media, size, directory(), policy) { true }.use { stream ->
+            policy.warnAfterFlow()
             policy.offerProactive(health, 32 * mib)
             assertEquals(0, stream.read())
             verify(stream, 1)
