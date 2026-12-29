@@ -23,6 +23,7 @@ import androidx.viewbinding.ViewBinding;
 import androidx.viewpager.widget.ViewPager;
 
 import com.wuming.android.tv.R;
+import com.wuming.tv.core.design.HomeSiteTitle;
 import com.wuming.android.tv.api.config.VodConfig;
 import com.wuming.android.tv.bean.Class;
 import com.wuming.android.tv.bean.Config;
@@ -60,10 +61,6 @@ import com.google.android.material.floatingactionbutton.FloatingActionButton;
 import org.greenrobot.eventbus.EventBus;
 import org.greenrobot.eventbus.Subscribe;
 import org.greenrobot.eventbus.ThreadMode;
-
-import java.util.Arrays;
-import java.util.List;
-import java.util.Optional;
 
 public class VodFragment extends BaseFragment implements ConfigCallback, SiteCallback, FilterCallback, MobileTypeAdapter.OnClickListener {
 
@@ -273,9 +270,8 @@ public class VodFragment extends BaseFragment implements ConfigCallback, SiteCal
     }
 
     private void setTitle() {
-        List<String> items = Arrays.asList(getHome().getName(), getConfig().getDesc(), getString(R.string.app_name));
-        Optional<String> optional = items.stream().filter(s -> !TextUtils.isEmpty(s)).findFirst();
-        optional.ifPresent(s -> mBinding.title.setText(s));
+        mBinding.title.setText(HomeSiteTitle.display(
+                getHome().getName(), getConfig().getDesc(), getString(R.string.app_name)));
     }
 
     private void onTop(View view) {

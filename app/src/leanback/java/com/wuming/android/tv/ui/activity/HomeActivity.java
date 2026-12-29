@@ -26,6 +26,7 @@ import androidx.viewbinding.ViewBinding;
 
 import com.wuming.android.tv.LeanbackProduct;
 import com.wuming.android.tv.R;
+import com.wuming.tv.core.design.HomeSiteTitle;
 import com.wuming.android.tv.Updater;
 import com.wuming.android.tv.api.config.LiveConfig;
 import com.wuming.android.tv.api.config.VodConfig;
@@ -87,7 +88,6 @@ import org.greenrobot.eventbus.Subscribe;
 import org.greenrobot.eventbus.ThreadMode;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
@@ -273,9 +273,8 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
     }
 
     private void setTitle() {
-        List<String> items = Arrays.asList(getHome().getName(), getConfig().getDesc(), getString(R.string.app_name));
-        Optional<String> optional = items.stream().filter(s -> !TextUtils.isEmpty(s)).findFirst();
-        optional.ifPresent(s -> mBinding.title.setText(s));
+        mBinding.title.setText(HomeSiteTitle.display(
+                getHome().getName(), getConfig().getDesc(), getString(R.string.app_name)));
     }
 
     private void initConfig() {
