@@ -191,3 +191,20 @@ class PreviewTest(unittest.TestCase):
         matched = [a for a in docs['channels/player-release.json']['artifacts'] if 'delta' in a]
         self.assertEqual([('leanback', 'armeabi_v7a')], [(a['mode'], a['abi']) for a in matched])
         self.assertFalse(any('delta' in a for a in docs['channels/release.json']['artifacts']))
+
+    def test_delayed_draft_is_created_only_once(self):
+        draft = dict(id=1, prerelease=True, assets=[])
+        with patch.object(pub, 'find_release', side_effect=[None, None, None, draft]), \
+                patch.object(pub.time, 'sleep') as sleep, patch.object(pub, 'run') as run, \
+                patch.object(pub, 'api', return_value=dict(draft=True, assets=[])):
+            pub.github_release('owner/repo', 'tag', dict(artifacts=[]), [])
+        self.assertEqual([1, 2], [call.args[0] for call in sleep.call_args_list])
+        self.assertEqual(['create', 'edit'], [call.args[2] for call in run.call_args_list])
+
+    def test_invisible_draft_stops_before_upload(self):
+        with patch.object(pub, 'find_release', return_value=None), patch.object(pub.time, 'sleep') as sleep, \
+                patch.object(pub, 'run') as run, self.assertRaisesRegex(ValueError, 'not visible'):
+            pub.github_release('owner/repo', 'tag', dict(artifacts=[]), [])
+        run.assert_called_once()
+        self.assertEqual('create', run.call_args.args[2])
+        self.assertEqual(4, sleep.call_count)

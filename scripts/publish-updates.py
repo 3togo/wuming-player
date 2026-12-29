@@ -14,6 +14,7 @@ import subprocess
 import sys
 import shutil
 import tempfile
+import time
 import fcntl
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -364,8 +365,15 @@ def github_release(repository, tag, manifest, paths, target=None, notes=''):
     if release is None:
         run('gh', 'release', 'create', tag, '--repo', repository, '--draft', '--prerelease',
             '--title', tag, '--notes', notes, '--latest=false', *(['--target', target] if target else []))
-        release = find_release(endpoint, tag)
-        if release is None:
+        # The authenticated release list can lag a successful creation.
+        # Retry only the read so we never create a second draft.
+        for delay in (0, 1, 2, 4, 8):
+            if delay:
+                time.sleep(delay)
+            release = find_release(endpoint, tag)
+            if release is not None:
+                break
+        else:
             raise ValueError('Created draft is not visible yet; retry publication')
     if not release['prerelease']:
         raise ValueError('Expected a testing prerelease')
