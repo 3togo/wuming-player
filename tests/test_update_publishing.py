@@ -62,6 +62,14 @@ sys.exit(int(os.environ['UPLOAD_TEST_PUSH_STATUS']) if name == 'git' else 0)
 
 
 class UpdatePublishingTest(unittest.TestCase):
+    def setUp(self):
+        # In a composed private checkout the current ID is already the legacy ID.
+        # Give the dual-package fixtures a second identity without changing the publisher.
+        if (ROOT / 'gradle/private-distribution.json').is_file():
+            legacy = patch.object(publisher, 'LEGACY_PACKAGE', 'com.example.legacy')
+            legacy.start()
+            self.addCleanup(legacy.stop)
+
     def test_dirty_release_stops_before_version_lookup_or_build(self):
         for channels in [('release',), ('debug', 'release')]:
             with self.subTest(channels=channels), tempfile.TemporaryDirectory() as directory:
