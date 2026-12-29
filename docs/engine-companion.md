@@ -12,8 +12,8 @@ sources use a separately installed private APK; the public player never bundles 
 | Public player compatibility build | `com.wuming.android.tv.privateedition` | The same public player code under the older private player's installed identity |
 | Private engine companion | `com.wuming.android.privateengines` | ForceTech, JianPian, Thunder and TVBus sessions, native payloads and engine caches |
 
-Verification builds add `.verification` to each ID. To enable the public testing
-update channel, build with `-PwumingVerificationUpdates=true`. Normal release builds
+Verification builds add `.verification` to each ID. For local builds without a reserved upload code or legacy identity, enable the public testing
+update channel with `-PwumingVerificationUpdates=true`. Normal release builds
 use their configured public channel without that testing flag. The companion must have the same
 signing certificate as its player. It has no launcher entry or token form. The
 plaintext companion APK remains a private distribution. The owner-authorized encrypted
@@ -127,6 +127,14 @@ permission to install apps from the companion. It cannot silently install APKs.
 Settings also provides an explicit catalog check. Catalog refreshes download,
 decrypt, validate and merge automatically, preserving user additions and the
 built-in visibility choice. Existing source lists reload when reopened.
+
+For a moved source, publish a new catalog revision with the exact old HTTPS
+address in the row’s `previousUrl` and the replacement HTTPS address in `url`.
+Use addresses without queries or fragments and keep the original name. The
+merged list hides the matching old row. Only moves received from the verified
+companion can update saved history. On the next cold start, the player changes
+the URL before loading its caches, preserving IDs and settings. A different name,
+a different source type or an existing destination leaves history untouched.
 
 ZIP creation uses 7-Zip AES; bounded reading uses Apache-2.0 Zip4j. Each archive
 contains exactly one fixed payload. Metadata pins archive and payload hashes and

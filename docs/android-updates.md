@@ -105,12 +105,15 @@ The separate `.verification` application never updates into the normal package.
 On phone and TV, **Settings → Auto update** controls checks at startup.
 **Check for updates** runs a one-time check and preserves that preference.
 
-Published testing APKs can opt into `channels/verification.json` on the
-`release/catalog-testing` branch through
-`-PwumingVerificationUpdates=true`. This feed is for the `.verification`
-package and has its own version and signer. Normal verification builds keep
-update checking disabled. Publish and verify all testing APK assets before
-advancing this feed.
+Verification builds with a reserved upload version or the legacy private identity
+check the testing player feed by default. Other local verification builds opt in
+with `-PwumingVerificationUpdates=true`. An explicit `false` disables player APK
+checks. The Auto update switch still governs independent startup checks by a
+matching companion. Manual checks leave that preference unchanged.
+
+The testing player uses `channels/player-verification.json` on the
+`release/catalog-testing` branch of both GitHub repositories. Publish and verify
+the signed assets before advancing this feed.
 
 The verification app also reads `channels/verification.json` on the
 `catalog-testing` branch of the `freetogo/TV-updates` Gitee mirror. Both

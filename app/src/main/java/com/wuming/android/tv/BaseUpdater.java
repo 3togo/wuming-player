@@ -68,12 +68,15 @@ public abstract class BaseUpdater implements Download.Callback, DefaultLifecycle
     }
 
     public void start(Activity activity) {
+        if (!forced) {
+            if (!AppSettings.getUpdate()) return;
+            // The optional companion owns independent SDK and data feeds.
+            com.wuming.android.tv.ui.PrivateComponentUpdates.checkAutomatically(activity);
+        }
         if (BuildConfig.BUILD_TYPE.equals("verification") && !BuildConfig.VERIFICATION_UPDATES) {
             if (forced) Notify.show(R.string.updates_verification_unavailable);
             return;
         }
-        if (!forced && !AppSettings.getUpdate()) return;
-        if (!forced) com.wuming.android.tv.ui.PrivateComponentUpdates.checkAutomatically(activity);
         BackgroundPlayerUpdate.State background = BackgroundPlayerUpdate.observeState().getValue();
         if (background != null) {
             if (forced) show(activity, background.getArtifact());
@@ -108,7 +111,7 @@ public abstract class BaseUpdater implements Download.Callback, DefaultLifecycle
             AUTO_CHECK_STARTED.set(false);
             AppLog.e(TAG, e);
             App.post(() -> {
-                if (!destroyed && forced) Notify.show(R.string.update_failed);
+                if (!destroyed && isActive(activityRef.get())) Notify.show(R.string.update_failed);
                 removeObserver();
             });
         }

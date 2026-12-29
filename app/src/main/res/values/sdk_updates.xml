@@ -7,4 +7,5 @@
     <string name="catalog_update_complete">Catalog updated.</string>
     <string name="catalog_update_current">The catalog is up to date.</string>
     <string name="catalog_update_failed">The catalog could not be updated. Please retry.</string>
+    <string name="engine_update_check_failed">Could not check for SDK updates. Try again in Settings.</string>
 </resources>

@@ -128,6 +128,21 @@ class SourceCatalogStoreTest {
         assertArrayEquals(catalog.toByteArray(), file.readBytes())
     }
 
+    @Test fun explicitMoveRetiresOnlyTheMatchingSourceAndRejectsUnsafeTargets() {
+        val old = "https://example.org/original.json"
+        val update = pack("Original", "new").replace(""" "name":"Original" """.trim(), """ "name":"Original","previousUrl":"$old" """.trim())
+        val catalog = SourceCatalogPack.read(update.byteInputStream()).second
+        val legacy = JsonParser.parseString("""{"vod":[{"name":"Original","url":"$old"},
+            {"name":"Original","url":"https://example.org/custom"}],"live":[]}""").asJsonObject
+        assertEquals(old, catalog.moves.single().previousUrl)
+        assertEquals(listOf("https://example.org/custom", "https://例.example/new.json"),
+            catalog.mergeDepot(legacy).getAsJsonArray("vod").map { it.asJsonObject["url"].asString })
+        assertEquals(2, legacy.getAsJsonArray("vod").size())
+        assertThrows(IllegalArgumentException::class.java) {
+            SourceCatalogPack.read(update.replace(old, "file:///data").byteInputStream())
+        }
+    }
+
     private fun vodNames(pack: SourceCatalogPack): List<String> =
         pack.mergeDepot(JsonParser.parseString("{}").asJsonObject).getAsJsonArray("vod")
             .map { it.asJsonObject.get("name").asString }

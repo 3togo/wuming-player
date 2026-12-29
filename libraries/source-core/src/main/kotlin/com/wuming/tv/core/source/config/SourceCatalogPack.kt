@@ -18,12 +18,44 @@ class SourceCatalogPack private constructor(
     val playlistPath: String,
     val playlistText: String,
 ) {
+    /** A move is explicit. Labels alone cannot distinguish two independent sources. */
+    data class Move(val kind: String, val name: String, val previousUrl: String, val url: String) {
+        val fingerprint: String get() = Digests.sha256Hex(
+            JsonArray().apply { add(kind); add(name); add(previousUrl); add(url) }.toString().toByteArray()
+        )
+    }
+
+    val moves: List<Move> = kinds.flatMap { kind ->
+        val rows = root.depot().rows(kind)
+        val moves = rows.mapNotNull { element ->
+            val row = element.asJsonObject
+            if (!row.has("previousUrl")) return@mapNotNull null
+            val old = row.string("previousUrl")
+            val current = row.string("url")
+            require(old != current && listOf(old, current).all {
+                isHttp(it) && it.startsWith("https://") && URI(it).rawQuery == null && URI(it).rawFragment == null
+            }) { "Invalid catalog move." }
+            Move(kind, row.string("name"), old, current)
+        }
+        require(moves.distinctBy { it.previousUrl }.size == moves.size) { "Ambiguous catalog move." }
+        moves
+    }
+
     fun mergeDepot(existing: JsonObject, hiddenDefaults: JsonObject? = null): JsonObject = existing.deepCopy().apply {
         for (kind in kinds) {
             val hidden = hiddenDefaults?.rows(kind)?.mapNotNull(::url)?.toSet().orEmpty()
             val existingRows = rows(kind)
             val filtered = JsonArray().apply { existingRows.forEach { if (url(it) !in hidden) add(it) } }
-            add(kind, mergeRows(filtered, root.depot().rows(kind), false, ::url))
+            val merged = mergeRows(filtered, root.depot().rows(kind), false, ::url)
+            val retired = moves.filter { it.kind == kind }.associateBy { it.previousUrl }
+            if (retired.isNotEmpty()) merged.iterator().apply {
+                while (hasNext()) {
+                    val row = next()
+                    val move = retired[url(row)] ?: continue
+                    if (row.asJsonObject.get("name")?.asString == move.name) remove()
+                }
+            }
+            add(kind, merged)
         }
     }
 

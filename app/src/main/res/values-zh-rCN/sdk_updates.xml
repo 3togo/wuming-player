@@ -7,4 +7,5 @@
     <string name="catalog_update_complete">目录已更新。</string>
     <string name="catalog_update_current">目录已是最新版本。</string>
     <string name="catalog_update_failed">目录更新失败，请重试。</string>
+    <string name="engine_update_check_failed">无法检查 SDK 更新，请在设置中重试。</string>
 </resources>

@@ -8,6 +8,10 @@ import com.wuming.android.tv.bean.Config
 
 @Dao
 abstract class ConfigDao : BaseDao<Config>() {
+    // A pre-existing destination has its own history. Never replace it on a uniqueness conflict.
+    @Query("UPDATE OR IGNORE Config SET url = :newUrl WHERE type = :type AND name = :name AND url = :previousUrl")
+    abstract fun moveSource(type: Int, name: String, previousUrl: String, newUrl: String): Int
+
     @Query("SELECT * FROM Config")
     abstract fun findAll(): List<Config>
 

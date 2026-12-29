@@ -150,6 +150,27 @@ public class AppDatabaseInstrumentedTest {
     }
 
     @Test
+    public void catalogMovePreservesHistoryAndNeverReplacesAnotherConfig() {
+        Config source = new Config();
+        source.setName("Original");
+        source.setType(0);
+        source.setTime(123);
+        source.setUrl("https://example.org/old");
+        com.wuming.android.tv.db.dao.ConfigDao dao = database.getConfigDao();
+        dao.insertOrUpdate(source);
+        int id = dao.findOne(0).getId();
+        String target = "https://example.org/new";
+        assertEquals(0, dao.moveSource(1, "Original", source.getUrl(), target));
+        assertEquals(0, dao.moveSource(0, "Custom", source.getUrl(), target));
+        assertEquals(1, dao.moveSource(0, "Original", source.getUrl(), target));
+        assertEquals(target, dao.findById(id).getUrl());
+        assertEquals(123, dao.findById(id).getTime());
+        dao.insertOrUpdate(source);
+        assertEquals(0, dao.moveSource(0, "Original", source.getUrl(), target));
+        assertEquals(2, dao.findAll().size());
+    }
+
+    @Test
     public void synchronizedDevicesUpdateInsteadOfDuplicating() {
         Device device = new Device();
         device.setUuid("device-1");

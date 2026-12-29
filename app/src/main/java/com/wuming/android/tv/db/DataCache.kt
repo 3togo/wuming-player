@@ -1,5 +1,7 @@
 package com.wuming.android.tv.db
 
+import com.wuming.android.tv.App
+import com.wuming.android.tv.packages.AndroidSourceCatalogs
 import com.wuming.android.tv.bean.BeanUtils
 import com.wuming.android.tv.bean.Config
 import com.wuming.android.tv.bean.Device
@@ -42,6 +44,11 @@ open class DataCache @JvmOverloads constructor(private val persistence: Executor
     open fun init() {
         try {
             val db = AppDatabase.get()
+            try {
+                AndroidSourceCatalogs.applyPendingMoves(App.get(), db.getConfigDao())
+            } catch (failure: Exception) {
+                android.util.Log.w("DataCache", "Could not migrate catalog history (${failure.javaClass.simpleName})")
+            }
             Config.defaultsSync()
             for (config in db.getConfigDao().findAll()) configByKey[configKey(config.url, config.type)] = config
             for (type in 0..2) {

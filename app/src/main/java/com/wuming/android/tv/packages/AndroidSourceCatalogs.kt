@@ -1,6 +1,7 @@
 package com.wuming.android.tv.packages
 
 import android.content.Context
+import com.wuming.android.tv.db.dao.ConfigDao
 import com.wuming.android.tv.utils.AppLog
 import com.wuming.android.tv.utils.DepotManager
 import com.wuming.tv.core.source.config.OfflineLinkCatalog
@@ -26,16 +27,35 @@ object AndroidSourceCatalogs {
 
     fun refreshRemote(context: Context, location: CatalogUpdateLocation): Boolean = synchronized(this) {
         if (location.code <= remoteCode(context)) return@synchronized false
-        val (bytes, _) = requireNotNull(context.contentResolver.openInputStream(android.net.Uri.parse(location.uri))).use {
+        val (bytes, incoming) = requireNotNull(context.contentResolver.openInputStream(android.net.Uri.parse(location.uri))).use {
             SourceCatalogPack.read(it)
         }
         require(Digests.sha256Hex(bytes) == location.sha256) { "Catalog checksum mismatch" }
         // Merge using the existing import policy: keep user additions and the built-in visibility choice.
         store(context).install(bytes.inputStream(), SourceCatalogStore.Mode.APPEND_UPDATE)
-        check(remoteState(context).edit().putLong("code", location.code).putString("sha256", location.sha256).commit()) {
+        // Only companion-verified declarations can change history. A file import cannot add authorizations.
+        val state = remoteState(context)
+        val approved = state.getStringSet("pendingMoves", emptySet()).orEmpty() + incoming.moves.map { it.fingerprint }
+        check(state.edit().putLong("code", location.code).putString("sha256", location.sha256)
+            .putStringSet("pendingMoves", approved).commit()) {
             "Could not save catalog update revision"
         }
         true
+    }
+
+    /** Apply before the active, keyed and history snapshots are read. Keep IDs and playback state. */
+    @Synchronized
+    fun applyPendingMoves(context: Context, dao: ConfigDao) {
+        val state = remoteState(context)
+        val pending = state.getStringSet("pendingMoves", emptySet()).orEmpty()
+        if (pending.isEmpty()) return
+        val catalog = installed(context)?.catalog ?: return
+        for (move in catalog.moves) {
+            if (move.fingerprint in pending) {
+                dao.moveSource(if (move.kind == "vod") 0 else 1, move.name, move.previousUrl, move.url)
+            }
+        }
+        state.edit().remove("pendingMoves").apply()
     }
 
     @JvmStatic

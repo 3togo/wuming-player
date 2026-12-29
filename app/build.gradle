@@ -153,7 +153,9 @@ android {
             initWith debug
             applicationIdSuffix ".verification"
             buildConfigField "boolean", "VERIFICATION_UPDATES",
-                    providers.gradleProperty("wumingVerificationUpdates").orElse("false").get().toBoolean().toString()
+                    providers.gradleProperty("wumingVerificationUpdates").map { it.toBoolean() }
+                        .orElse(uploadVersion != null || providers.gradleProperty("wumingLegacyPrivateIdentity").orElse("false").get().toBoolean())
+                        .get().toString()
             matchingFallbacks = ['debug']
             manifestPlaceholders["settingActivityDebugExported"] = "true"
         }
