@@ -14,6 +14,7 @@ import subprocess
 import sys
 import shutil
 import tempfile
+import time
 import fcntl
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -135,6 +136,7 @@ def feed_documents(repository, channel, manifest, package_name=PACKAGE):
     bootstrap['artifacts'] = [a for a in bootstrap['artifacts'] if a['packageName'] == package_name]
     for artifact in bootstrap['artifacts']:
         artifact.pop('mirrors', None)
+        artifact.pop('delta', None)
         if repository in PUBLIC_REPOSITORIES:
             for source in PUBLIC_REPOSITORIES:
                 artifact['url'] = artifact['url'].replace(
@@ -223,6 +225,86 @@ def build_next_version(root, selected_channels, modes, allow_dirty=False, next_c
     print(f'Updated updates.json versionCode to {next_code}.', flush=True)
 
 
+def download_checked(url, path, digest, limit):
+    run('curl', '-fsSL', '--proto', '=https', '--proto-redir', '=https',
+        '--max-time', '120', '--retry', '1', '--max-filesize', str(limit),
+        '--output', str(path), url)
+    if path.stat().st_size > limit or checksum(path) != digest:
+        raise ValueError('Download checksum or size mismatch')
+
+
+def generate_delta(base, target):
+    generate = runpy.run_path(str(ROOT / 'scripts/build/apk-delta.py'))['generate']
+    return generate(base, target)
+
+
+def stage_deltas(old, manifest, paths, prefixes, upload):
+    """Only add metadata after at least one verified patch is publicly available."""
+    if not old or old.get('channel') != manifest.get('channel') or old['code'] >= manifest['code']:
+        return
+    keys = ('packageName', 'mode', 'abi', 'certificateSha256')
+    for target, apk in zip(manifest['artifacts'], paths, strict=True):
+        try:
+            previous, = [a for a in old.get('artifacts', []) if all(a[k] == target[k] for k in keys)]
+            with tempfile.TemporaryDirectory() as directory:
+                base = Path(directory) / 'base.apk'
+                for url in [previous['url'], *previous.get('mirrors', [])]:
+                    if not any(re.fullmatch(re.escape(prefix) + r'[\w.-]+/[\w.-]+\.apk', url)
+                               for prefix in prefixes) or '..' in url:
+                        continue
+                    try:
+                        download_checked(url, base, previous['sha256'], 128 * 1024 * 1024)
+                        break
+                    except (OSError, ValueError, subprocess.CalledProcessError):
+                        continue
+                else:
+                    raise ValueError('No verified previous APK')
+                data, metadata = generate_delta(base, apk)
+                if metadata['baseSha256'] != previous['sha256'] or checksum(apk) != target['sha256']:
+                    raise ValueError('APK changed during generation')
+                patch = Path(directory) / f'{apk.stem}-from-{old["code"]}.wmd'
+                patch.write_bytes(data)
+                urls = []
+                for prefix in prefixes:
+                    try:
+                        url = upload(prefix, patch, metadata)
+                        urls.append(url)
+                    except Exception as error:
+                        print(f'{patch.name} unavailable on {prefix} ({type(error).__name__})', file=sys.stderr)
+                if not urls:
+                    raise ValueError('No verified patch copy')
+                target.update(size=apk.stat().st_size, delta=dict(metadata, url=urls[0], mirrors=urls[1:]))
+                print(f'{apk.name}: {len(data)} patch bytes from build {old["code"]}', flush=True)
+        except Exception as error:
+            # No optional patch failure may prevent publishing a verified full APK.
+            print(f'{apk.name}: full APK only ({type(error).__name__})', file=sys.stderr)
+
+
+def github_prefix(repository):
+    return f'https://github.com/{repository}/releases/download/'
+
+
+def github_patch_upload(releases, tag):
+    def upload(prefix, patch, metadata):
+        repository, assets = releases[prefix]
+        upload_github_assets(repository, tag, 'incremental', [patch], [metadata], assets)
+        url = prefix + tag + '/' + patch.name
+        download_checked(url, patch.with_suffix('.download'), metadata['sha256'], metadata['size'])
+        return url
+    return upload
+
+
+def restore_delta_fields(old, manifest):
+    # A retry cannot derive a previous base from an already advanced feed.
+    if old['code'] == manifest['code']:
+        for row in manifest['artifacts']:
+            for previous in old['artifacts']:
+                if all(previous.get(k) == row.get(k) for k in ('packageName', 'mode', 'abi', 'sha256')):
+                    for field in ('delta', 'size'):
+                        if field in previous:
+                            row.setdefault(field, previous[field])
+
+
 def validate_advance(old, new):
     if old['code'] > new['code'] or (old['code'] == new['code'] and old != new):
         raise ValueError('Increment versionCode in updates.json before publishing different APKs')
@@ -259,7 +341,8 @@ def upload_github_assets(repository, tag, channel, paths, artifacts, remote_asse
     def upload(item):
         index, apk = item
         print(f'Uploading {channel} [{index}/{len(paths)}]: {apk.name}', flush=True)
-        run('gh', 'release', 'upload', tag, str(apk), '--repo', repository)
+        options = {'timeout': 120} if apk.suffix == '.wmd' else {}
+        run('gh', 'release', 'upload', tag, str(apk), '--repo', repository, **options)
         print(f'Uploaded: {apk.name}', flush=True)
 
     # Three independent gh processes overlap network transfers without flooding
@@ -273,6 +356,41 @@ def upload_github_assets(repository, tag, channel, paths, artifacts, remote_asse
             for future in futures:
                 future.cancel()
             raise
+
+
+def github_release(repository, tag, manifest, paths, target=None, notes=''):
+    endpoint = f'repos/{repository}'
+    channel = manifest.get('channel', 'testing')
+    release = find_release(endpoint, tag)
+    if release is None:
+        run('gh', 'release', 'create', tag, '--repo', repository, '--draft', '--prerelease',
+            '--title', tag, '--notes', notes, '--latest=false', *(['--target', target] if target else []))
+        # The authenticated release list can lag a successful creation.
+        # Retry only the read so we never create a second draft.
+        for delay in (0, 1, 2, 4, 8):
+            if delay:
+                time.sleep(delay)
+            release = find_release(endpoint, tag)
+            if release is not None:
+                break
+        else:
+            raise ValueError('Created draft is not visible yet; retry publication')
+    if not release['prerelease']:
+        raise ValueError('Expected a testing prerelease')
+    if target and release['target_commitish'] != target:
+        raise ValueError('Existing tag targets a different revision')
+    upload_github_assets(repository, tag, channel, paths, manifest['artifacts'], release['assets'])
+    # GitHub reports the digest computed by its upload service. Check it before exposing the channel.
+    print(f'Verifying uploaded {channel} APK checksums and sizes...', flush=True)
+    release = api(endpoint + '/releases/' + str(release['id']))
+    assets = {asset['name']: asset for asset in release['assets']}
+    for apk, artifact in zip(paths, manifest['artifacts'], strict=True):
+        if assets[apk.name].get('digest') != 'sha256:' + artifact['sha256'] or assets[apk.name]['size'] != apk.stat().st_size:
+            raise ValueError('Uploaded APK checksum or size mismatch')
+    if release['draft']:
+        run('gh', 'release', 'edit', tag, '--repo', repository, '--draft=false', '--prerelease', '--latest=false')
+    print(f'Verified {channel}: {len(paths)} signed APKs uploaded.', flush=True)
+    return release
 
 
 def publish(policy, channels, advance_feed=True):
@@ -294,8 +412,10 @@ def publish(policy, channels, advance_feed=True):
     head = api(endpoint + '/git/ref/heads/main')['object']['sha']
     tree = api(endpoint + '/git/commits/' + head)['tree']['sha']
     complete_channels = {}
+    channels = copy.deepcopy(channels)
     for channel, (tag, manifest, paths) in channels.items():
         print(f'Preparing {channel} publication: {tag}', flush=True)
+        old = None
         complete = complete_artifacts(manifest['artifacts'])
         try:
             try:
@@ -309,6 +429,7 @@ def publish(policy, channels, advance_feed=True):
                 raise
         else:
             old = json.loads(base64.b64decode(existing['content']))
+            restore_delta_fields(old, manifest)
             if complete:
                 validate_advance(old, manifest)
             elif old['code'] > manifest['code']:
@@ -317,27 +438,11 @@ def publish(policy, channels, advance_feed=True):
                 old_assets = {(a['mode'], a['abi'], a['packageName']): a for a in old['artifacts']}
                 if any(old_assets.get((a['mode'], a['abi'], a['packageName'])) != a for a in manifest['artifacts']):
                     raise ValueError('Increment versionCode before publishing different APKs')
-        release = find_release(endpoint, tag)
-        if release is None:
-            run('gh', 'release', 'create', tag, '--repo', repository, '--draft', '--prerelease',
-                '--title', tag, '--notes', '', '--latest=false')
-            release = find_release(endpoint, tag)
-            if release is None:
-                raise ValueError('Created draft is not visible yet; retry publication')
-        if not release['prerelease']:
-            raise ValueError('Expected a testing prerelease')
-        upload_github_assets(repository, tag, channel, paths, manifest['artifacts'], release['assets'])
-        # GitHub reports the digest computed by its upload service. Check it before exposing the channel.
-        print(f'Verifying uploaded {channel} APK checksums and sizes...', flush=True)
-        release = api(endpoint + '/releases/' + str(release['id']))
-        assets = {asset['name']: asset for asset in release['assets']}
-        for apk, artifact in zip(paths, manifest['artifacts']):
-            if assets[apk.name].get('digest') != 'sha256:' + artifact['sha256'] or assets[apk.name]['size'] != apk.stat().st_size:
-                raise ValueError('Uploaded APK checksum or size mismatch')
-        if release['draft']:
-            run('gh', 'release', 'edit', tag, '--repo', repository, '--draft=false', '--prerelease', '--latest=false')
-        print(f'Verified {channel}: {len(paths)} signed APKs uploaded.', flush=True)
+        release = github_release(repository, tag, manifest, paths)
         if complete:
+            prefix = github_prefix(repository)
+            stage_deltas(old, manifest, paths, [prefix],
+                         github_patch_upload({prefix: (repository, release['assets'])}, tag))
             complete_channels[channel] = (tag, manifest, paths)
         else:
             print(f'{channel} feed unchanged: publish all three modes together to advance this channel.')
@@ -379,8 +484,96 @@ def publish_public_pair(policy, channels):
         mirror_commit()
 
 
+TV_BRANCH = 'release/catalog-testing'
+TV_FEED = 'repos/3togo/TV-updates/contents/channels/player-verification.json'
+TV_ID = dict(packageName=LEGACY_PACKAGE + '.verification', mode='leanback', abi='armeabi_v7a',
+             certificateSha256='43835468ebb93b20aa34c1fc12775583f1b6b6280ff87826b0ef6b1425a1795b')
+
+
+def tv_feed():
+    item = api(f'{TV_FEED}?ref={TV_BRANCH}')
+    return item['sha'], json.loads(base64.b64decode(item['content']))
+
+
+def tv_preview(root, publish_live):
+    sha, old = tv_feed()
+    if (old['channel'] != 'verification' or old['schema'] != 1 or len(old['artifacts']) != 1 or
+            any(old['artifacts'][0].get(k) != v for k, v in TV_ID.items())):
+        raise ValueError('Expected the dedicated ARM32 TV testing feed')
+    policy = json.loads((root / 'updates.json').read_text())
+    if policy['repository'] != PUBLIC_REPOSITORIES[0] or (root / 'edition.json').exists():
+        raise ValueError('Use the public player checkout without private extensions')
+    commit = run('git', '-C', str(root), 'rev-parse', 'HEAD')
+    def verify_source():
+        if run('git', '-C', str(root), 'rev-parse', 'HEAD') != commit or run('git', '-C', str(root), 'status', '--porcelain'):
+            raise ValueError('Use an unchanged clean checkout for publication')
+
+    if publish_live:
+        verify_source()
+        if api(f'repos/{PUBLIC_REPOSITORIES[0]}/commits/main')['sha'] != commit:
+            raise ValueError('Publish from the current public main revision')
+    code = max(old['code'], policy['versionCode']) + 1
+    version = policy['versionName'].split('-')[0]
+    tag = f'v{version}-player-preview.{code}'
+    print(f'Building ARM32 TV preview {code} from {commit}', flush=True)
+    subprocess.run(['./gradlew-safe', '--no-configuration-cache', '-PwumingLegacyPrivateIdentity=true',
+                    f'-PwumingUploadVersionCode={code}', '-PwumingEphemeralSigning=true',
+                    '-PwumingVerificationUpdates=true', ':app:assembleLeanbackArmeabi_v7aVerification'],
+                   cwd=root, check=True)
+    folder = root / 'app/build/outputs/apk/leanbackArmeabi_v7a/verification'
+    source, = folder.glob('*.apk')
+    stamp = version_stamp(root)
+    if source.name != f'leanback-armeabi_v7a-{stamp}.apk':
+        raise ValueError('Unexpected TV build output')
+    tools = build_tools()
+    identity = inspect(source, tools, TV_ID['certificateSha256'], TV_ID['packageName'])
+    if identity != (code, f'{policy["versionName"]}({stamp})', True):
+        raise ValueError('Wrong TV version or build type')
+    output = root / 'build/player-previews' / tag
+    output.mkdir(parents=True, exist_ok=True)
+    apk = output / f'legacy-private-{source.stem}-{code}.apk'
+    shutil.copyfile(source, apk)
+    prefixes = [github_prefix(repo) for repo in PUBLIC_REPOSITORIES]
+    urls = [prefix + tag + '/' + apk.name for prefix in prefixes]
+    artifact = dict(TV_ID, url=urls[0], mirrors=urls[1:], size=apk.stat().st_size, sha256=checksum(apk))
+    manifest = dict(schema=1, channel='verification', code=code, commit=commit,
+                    name=f'{version} Private Player Preview {code}', desc='播放器更新', artifacts=[artifact])
+    releases = {}
+    if publish_live:
+        verify_source()
+        for repo, prefix, url in zip(PUBLIC_REPOSITORIES, prefixes, urls):
+            release = github_release(repo, tag, manifest, [apk], commit if repo == PUBLIC_REPOSITORIES[0] else None,
+                                     'ARM32 TV testing release. For manual installation use the signed APK.')
+            download_checked(url, output / 'download.tmp', artifact['sha256'], artifact['size'])
+            (output / 'download.tmp').unlink()
+            releases[prefix] = (repo, release['assets'])
+
+    def preview_patch(prefix, patch, metadata):
+        shutil.copyfile(patch, output / patch.name)
+        return prefix + tag + '/' + patch.name
+
+    stage_deltas(old, manifest, [apk], prefixes,
+                 github_patch_upload(releases, tag) if publish_live else preview_patch)
+    if 'delta' in artifact:
+        size = artifact['delta']['size'] / 1_000_000
+        manifest['desc'] = f'從 {old["code"]} 版更新約需下載 {size:.2f} MB。若增量更新失敗，將自動下載完整安裝檔。'
+    data = (json.dumps(manifest, indent=2, ensure_ascii=False) + '\n').encode()
+    if not publish_live:
+        (output / 'dry-run.json').write_bytes(data)
+        print(f'Dry run only. No release or feed changed. See {output}')
+        return
+    body = dict(branch=TV_BRANCH, sha=sha, message=f'Offer ARM32 TV preview {code}',
+                content=base64.b64encode(data).decode())
+    run('gh', 'api', TV_FEED, '--method', 'PUT', '--input', '-', input=json.dumps(body))
+    if tv_feed()[1] != manifest:
+        raise ValueError('Live feed differs after publication. Check before retrying.')
+    (output / 'published.json').write_bytes(data)
+    print(f'Published and verified {tag}')
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--tv-preview', action='store_true', help='Build the next ARM32 TV preview. Add --publish to upload and advance the testing feed.')
     parser.add_argument('--publish', action='store_true', help='Upload verified APKs and advance both public update channels')
     parser.add_argument('--build-root', type=Path, default=ROOT, help='Checkout containing the built APKs (local changes are allowed)')
     parser.add_argument('--build-next-version', action='store_true', help='Increment version and build selected APKs before publishing')
@@ -407,6 +600,12 @@ if __name__ == '__main__':
             fcntl.flock(upload_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             raise ValueError('Another APK upload is running in this checkout')
+        if args.tv_preview:
+            if any((args.debug, args.release, args.mobile, args.leanback, args.leanback_lite,
+                    args.allow_dirty, args.build_next_version, args.include_legacy_private, args.public_mirror)):
+                raise ValueError('--tv-preview manages its own version, build and mirrors')
+            tv_preview(root, args.publish)
+            sys.exit(0)
         if args.build_next_version:
             if not args.publish:
                 raise ValueError('--build-next-version requires --publish')

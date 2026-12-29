@@ -384,18 +384,38 @@ The unrendered installer template in scripts is not a standalone recovery packag
 
 ## Incremental player updates
 
-Keep the full signed APK and its mirrors available. Generate a patch from the
-exact published APK for the same application ID, ABI, mode and channel.
+For the ARM32 TV testing player, use a clean public checkout at the published
+main revision with the existing verification signing identity. Install the
+Android build tools, Python 3.11+, curl and the authenticated GitHub CLI.
+Run the following command to build and publish the next preview.
 
 ```sh
-python3 scripts/build/apk-delta.py previous.apk next.apk player.wmd
+python3 scripts/publish-updates.py --tv-preview --publish
 ```
 
-Publish the resulting file alongside the full APK. Verify the public download,
-then put the printed JSON object in the matching artifact's optional `delta`
-field with its own trusted `url` and optional `mirrors`. Set the artifact's
-`size` to the full APK length in bytes. Omit the delta if generation fails.
-Older players ignore this field. Each patch serves one exact base SHA-256.
+Omit `--publish` for a dry run. It reads the live feed, builds the signed APK,
+downloads the previous APK, and writes the candidate and a proposed manifest
+under `build/player-previews/`. It does not upload anything. Each successful
+live invocation advances the version. If the command lost its connection during
+the final feed write, check the live version before running it again.
+
+The publisher chooses the next code above both the dedicated testing feed
+and the local version. It verifies both full downloads on GitHub, then publishes
+the patch and includes only verified patch URLs. It updates only
+`TV-updates` on `release/catalog-testing` with a guarded write and reads it
+back. The broader verification feed, Gitee and production stay unchanged.
+
+Normal complete debug and release publications also generate patches automatically
+for each matching APK. Each publisher uses its own live feed. A partial upload
+leaves the feed alone. Older bootstrap feeds on GitHub keep full APK links.
+Building locally or running CI alone never publishes an update.
+
+Patches require an exact previous signed APK for the same channel, application
+ID, certificate, mode and ABI. The publisher checks the base digest and replays
+each patch against the signed target before upload. If the base is unavailable,
+the patch exceeds the limits or saves no bytes, or no patch upload verifies,
+the feed still offers the full APK. A failed full APK verification stops feed
+publication. Each patch serves one base SHA-256. Older clients ignore it.
 
 Format 1 is a gzip stream starting with WMD1. Each record contains two signed
 big-endian 32-bit integers, a base offset and a positive byte count. Offset

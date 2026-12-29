@@ -112,6 +112,7 @@ def publish(client, policy, channels, advance_feed=True):
     if {(a['mode'], a['abi']) for a in manifest['artifacts']} != {(m, a) for m in common.MODES for a in common.ABIS}:
         raise ValueError('Gitee debug feed requires all six variants')
     original, old = client.feed()
+    common.restore_delta_fields(old, manifest)
     common.validate_advance(old, manifest)
     release = next((r for r in client.releases() if r['tag_name'] == tag), None)
     if release is None:
@@ -130,6 +131,17 @@ def publish(client, policy, channels, advance_feed=True):
             print(f'Verifying existing [{index}/6]: {apk.name}', flush=True)
         verify_download(artifact['url'], apk, artifact['sha256'])
         print(f'Verified [{index}/6]: {apk.name}', flush=True)
+    def upload_patch(prefix, patch, metadata):
+        if patch.name not in names:
+            with patch.open('rb') as stream:
+                client.api(f'/releases/{release["id"]}/attach_files', 'POST',
+                           files={'file': (patch.name, stream, 'application/octet-stream')})
+        url = prefix + tag + '/' + patch.name
+        verify_download(url, patch, metadata['sha256'])
+        return url
+
+    common.stage_deltas(old, manifest, paths, [f'https://gitee.com/{REPOSITORY}/releases/download/'], upload_patch)
+
     def commit_feed():
         # Compare-and-swap protects concurrent feed publication; no upload can expose a partial feed.
         current, _ = client.feed()

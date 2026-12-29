@@ -3,6 +3,7 @@
 import argparse
 import gzip
 import hashlib
+import io
 import json
 from pathlib import Path
 import struct
@@ -17,7 +18,28 @@ def regions(path):
                 zip(entries, [e.header_offset for e in entries[1:]] + [archive.start_dir])}
 
 
+def verify(patch, old, new):
+    """Replay the same bounded records as the Android reader before publication."""
+    with gzip.GzipFile(fileobj=io.BytesIO(patch)) as stream:
+        if stream.read(4) != b'WMD1':
+            raise ValueError('Invalid patch header')
+        cursor = 0
+        for _ in range(65536):
+            offset, size = struct.unpack('>ii', stream.read(8))
+            if offset < -1 or size <= 0 or cursor + size > len(new):
+                raise ValueError('Invalid patch range')
+            block = stream.read(size) if offset == -1 else old[offset:offset + size]
+            if block != new[cursor:cursor + size]:
+                raise ValueError('Patch reconstruction mismatch')
+            cursor += size
+            if cursor == len(new) and not stream.read(1):
+                return
+        raise ValueError('Too many patch records')
+
+
 def generate(base, target):
+    if max(base.stat().st_size, target.stat().st_size) > 128 * 1024 * 1024:
+        raise ValueError('APK exceeds patch limits')
     old, new = base.read_bytes(), target.read_bytes()
     previous = regions(base)
     records = bytearray(b'WMD1')
@@ -39,8 +61,9 @@ def generate(base, target):
         cursor = end
     literal(len(new))
     patch = gzip.compress(records, compresslevel=9, mtime=0)
-    if len(patch) >= len(new) or len(patch) > 16 * 1024 * 1024 or len(new) > 128 * 1024 * 1024:
+    if len(patch) >= len(new) or len(patch) > 16 * 1024 * 1024:
         raise ValueError('Publish the full APK only: patch is not beneficial or exceeds limits')
+    verify(patch, old, new)
     return patch, dict(format=1, baseSha256=hashlib.sha256(old).hexdigest(),
                        sha256=hashlib.sha256(patch).hexdigest(), size=len(patch))
 
