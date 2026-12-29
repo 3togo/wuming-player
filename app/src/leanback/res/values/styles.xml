@@ -30,6 +30,9 @@
         <!-- Dialog semantic tokens -->
         <item name="dialogSurface">@color/dialog_surface</item>
         <item name="dialogSurfaceVariant">@color/dialog_surface_variant</item>
+        <item name="siteMissing">@color/site_missing</item>
+        <item name="siteTimeout">@color/site_timeout</item>
+        <item name="siteFailed">@color/site_failed</item>
         <item name="dialogOnSurface">@color/dialog_on_surface</item>
         <item name="dialogOnSurfaceVariant">@color/dialog_on_surface_variant</item>
         <item name="dialogOutline">@color/dialog_outline</item>

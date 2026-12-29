@@ -41,6 +41,7 @@ data class DesktopTvBoxSite(
     val pythonExecution: com.wuming.tv.core.runtime.python.PythonSourceSpec? = null,
     val libvioExecution: com.wuming.tv.core.libvio.LibvioSiteSpec? = null,
     val hongGuoExecution: com.wuming.tv.core.hongguo.HongGuoSiteSpec? = null,
+    val accessFingerprint: String = "",
 )
 
 typealias DesktopTvBoxLive = LivePlaylistReference
@@ -236,6 +237,7 @@ class DesktopTvBoxConfigurationLoader(
                 }.getOrNull()
             } else null,
             config.categories,
+            accessFingerprint = fullDigest(listOf(config.type, api, extension, artifact, config.categories, config.header.toSortedMap()).toString()),
             browseEnabled = config.browsable,
             inputOnly = config.inputOnly,
             libvioExecution = if (ownLibvio) com.wuming.tv.core.libvio.LibvioSiteSpec.from(key, name, extension).copy(categories = config.categories) else null,

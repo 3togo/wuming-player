@@ -1,5 +1,8 @@
 package com.wuming.tv.desktop.ui
 
+import com.wuming.tv.core.catalog.SiteAccess
+import com.wuming.tv.core.catalog.SiteAccessHistory
+import com.wuming.tv.core.catalog.SiteAccessKey
 import com.wuming.tv.core.catalog.EpisodePrewarmSession
 import com.wuming.tv.core.catalog.EpisodePlaybackKey
 import com.wuming.tv.core.catalog.CatalogEpisode
@@ -106,6 +109,12 @@ class CatalogPanel(
 ) : JPanel(BorderLayout(8, 10)), AutoCloseable {
     private val logger = Logger.getLogger("tvbox.ui.catalog")
     private val selectionStore = DesktopCatalogSelectionStore(preferences)
+    private val accessPrefs = preferences.node("site_access")
+    private val access = SiteAccessHistory(
+        { accessPrefs.get(it, null) },
+        { key, value -> if (value == null) accessPrefs.remove(key) else accessPrefs.put(key, value) },
+    )
+    private var accessKeys = emptyMap<String, SiteAccessKey>()
     private val catalogSettings = DesktopCatalogSettings(preferences)
     private val playbackSettings = DesktopPlaybackSettings(preferences)
     private var recommendationApis: Map<String, String> = emptyMap()
@@ -358,12 +367,10 @@ class CatalogPanel(
             button.font = button.font.deriveFont(Font.BOLD, 13f)
             button.margin = Insets(6, 12, 6, 12)
         }
-        sources.renderer = NamedRenderer<CatalogSourceChoice> { choice ->
-            when {
-                choice == null -> ""
-                else -> choice.source?.key?.let(::unavailableReason)?.let { "${choice.name} · $it" } ?: choice.name
-            }
+        sources.renderer = SourceChoiceRenderer(::unavailableReason) { key ->
+            accessKeys[key]?.let(access::status) ?: SiteAccess.NORMAL
         }
+        sources.toolTipText = "Last load   Gray · Empty    Red · 404    Amber · Timeout    Purple · Failed"
         types.renderer = NamedRenderer<CatalogTypeChoice> { it?.name.orEmpty() }
         lines.renderer = NamedRenderer<CatalogLine> { item ->
             item?.let { com.wuming.tv.core.catalog.CatalogLineNames.display(it.name, it.flag) }.orEmpty()
@@ -816,6 +823,9 @@ class CatalogPanel(
         searchBrowseHistory.clear()
         recommendationPager = com.wuming.tv.core.library.recommend.ProviderRecommendationPager()
         recommendationApis = configuration.sites.associate { it.key to it.jvmExecution?.api.orEmpty() }
+        accessKeys = configuration.sites.associate { site ->
+            site.key to SiteAccessKey(configuration.location, site.key, site.accessFingerprint.ifEmpty { configuration.jsonFingerprint })
+        }
         configuredSiteCount = configuration.sites.size
         configuredSearchableSiteCount = configuration.searchableSites.size
         configuredSourceCapabilities = configuration.sites.associate { site ->
@@ -1137,6 +1147,10 @@ class CatalogPanel(
         renderedHomeRequest = null
         if (targets.size == 1) {
             val source = targets.single()
+            val attempt = accessKeys[source.key]?.let(access::begin)
+            fun record(outcome: SiteAccess?) {
+                if (attempt != null && access.finish(attempt, outcome)) sources.repaint()
+            }
             run("Loading VOD from $scope…", {
                 val home = gateway.browseHome(source.key)
                 if (source.indexProvider && home.items.size <= 1 && home.types.isNotEmpty()) {
@@ -1146,8 +1160,14 @@ class CatalogPanel(
                 } else {
                     home
                 }
-            }, generation) { response ->
+            }, generation, failure = { failure ->
+                if (request == browseGeneration) {
+                    record(SiteAccess.failure(failure))
+                    error(rootMessage(failure))
+                }
+            }) { response ->
                 if (request != browseGeneration) return@run
+                record(SiteAccess.home(response.items.isNotEmpty(), response.types.isNotEmpty()))
                 showItems(response.items, source.key)
                 setBrowseTypes(CatalogTypeChoices.from(source, response.types, qualifySource = false))
                 if (response.items.isEmpty() && response.types.isNotEmpty()) {

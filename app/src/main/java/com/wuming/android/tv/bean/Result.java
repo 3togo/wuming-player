@@ -4,6 +4,7 @@ import com.wuming.android.tv.setting.PlayerSettings;
 import android.os.Parcel;
 import android.os.Parcelable;
 import android.util.Log;
+import com.wuming.android.tv.utils.AppLog;
 
 import androidx.annotation.NonNull;
 
@@ -164,24 +165,39 @@ public class Result implements Parcelable {
         this.mediaUri = in.readString();
     }
 
+    // Local request metadata only. Never accept this marker from provider JSON.
+    private transient boolean invalidPayload;
+
+    public boolean parseFailed() {
+        return invalidPayload;
+    }
+
+    private static Result invalid() {
+        Result result = empty();
+        result.invalidPayload = true;
+        return result;
+    }
+
     public static Result objectFrom(String str) {
         try {
             return App.gson().fromJson(str, Result.class);
         } catch (Exception e) {
-            return empty();
+            AppLog.w("ProviderResult", "JSON parsing failed (" + e.getClass().getSimpleName() + ")");
+            return invalid();
         }
     }
 
     public static Result fromJson(String str) {
         Result result = objectFrom(str);
-        return result == null ? empty() : result.trans();
+        return result == null ? invalid() : result.trans();
     }
 
     public static Result fromXml(String str) {
         try {
             return new Persister().read(Result.class, str, false).trans();
         } catch (Exception e) {
-            return empty();
+            AppLog.w("ProviderResult", "XML parsing failed (" + e.getClass().getSimpleName() + ")");
+            return invalid();
         }
     }
 
@@ -443,11 +459,6 @@ public class Result implements Parcelable {
 
     public Vod getVod() {
         return getList().isEmpty() ? new Vod() : getList().get(0);
-    }
-
-    public Result clear() {
-        getList().clear();
-        return this;
     }
 
     public Result trans() {

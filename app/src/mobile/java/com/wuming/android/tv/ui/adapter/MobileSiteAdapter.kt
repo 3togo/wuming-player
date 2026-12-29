@@ -124,7 +124,7 @@ open class MobileSiteAdapter(
     ) {
         val info = SiteRanker.get().getRankingInfo(item.key)
         val on = !search || change
-        holder.binding.text.text = formatRankingText(item.name, info)
+        SiteAccessStyle.bind(holder.binding.text, item, formatRankingText(item.name, info))
         holder.binding.text.isEnabled = on
         holder.binding.text.isFocusable = on
         holder.binding.text.isSelected = on && item.isActivated()

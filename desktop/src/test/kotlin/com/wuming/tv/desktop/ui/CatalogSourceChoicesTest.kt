@@ -2,12 +2,24 @@ package com.wuming.tv.desktop.ui
 
 import com.wuming.tv.core.catalog.CatalogSource
 import com.wuming.tv.core.catalog.CatalogType
+import com.wuming.tv.core.catalog.SiteAccess
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CatalogSourceChoicesTest {
+    @Test fun lastLoadLabelIsClearedWhenTheSameRendererBindsAnotherSite() {
+        val choices = CatalogSourceChoices.from(listOf(CatalogSource("one", "Site"), CatalogSource("two", "Other")))
+        val renderer = SourceChoiceRenderer({ null }) { if (it == "one") SiteAccess.MISSING else SiteAccess.NORMAL }
+        val list = javax.swing.JList(choices.toTypedArray())
+        renderer.getListCellRendererComponent(list, choices[1], 1, false, false)
+        assertEquals("[404] Site", renderer.text)
+        renderer.getListCellRendererComponent(list, choices[2], 2, false, false)
+        assertEquals("Other", renderer.text)
+        assertEquals(list.foreground, renderer.foreground)
+    }
+
 
     @Test
     fun `show all is synthetic and configured first provider remains present`() {

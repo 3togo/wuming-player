@@ -24,6 +24,9 @@
     <!-- Semantic popup tokens. Dialog layouts consume these attributes instead of colors. -->
     <attr name="dialogSurface" format="color|reference" />
     <attr name="dialogSurfaceVariant" format="color|reference" />
+    <attr name="siteMissing" format="color|reference" />
+    <attr name="siteTimeout" format="color|reference" />
+    <attr name="siteFailed" format="color|reference" />
     <attr name="dialogOnSurface" format="color|reference" />
     <attr name="dialogOnSurfaceVariant" format="color|reference" />
     <attr name="dialogOutline" format="color|reference" />

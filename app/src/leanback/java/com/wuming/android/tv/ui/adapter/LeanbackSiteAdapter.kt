@@ -140,7 +140,8 @@ open class LeanbackSiteAdapter(
         item: Site,
     ) {
         val info = SiteRanker.get().getRankingInfo(item.key)
-        holder.binding.text.text = if (isDialog) formatRankingText(item.name, info) else item.name
+        if (isDialog) SiteAccessStyle.bind(holder.binding.text, item, formatRankingText(item.name, info))
+        else holder.binding.text.text = item.name
         holder.binding.text.isSelected = item.isActivated()
         holder.binding.text.isActivated = item.isActivated()
         holder.binding.root.isActivated = item.isActivated()

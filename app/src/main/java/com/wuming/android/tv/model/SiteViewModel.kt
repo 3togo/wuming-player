@@ -4,6 +4,7 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import com.wuming.android.tv.Constant
+import com.wuming.android.tv.api.HomeRequest
 import com.wuming.android.tv.api.SiteApi
 import com.wuming.android.tv.api.SiteApiWithTracking
 import com.wuming.android.tv.api.config.VodConfig
@@ -65,7 +66,8 @@ open class SiteViewModel(
     }
     constructor() : this(
         object : ContentGateway {
-            override fun home(): Result? = SiteApi.homeContent(VodConfig.get().getHome())
+            override fun homeRequest() = HomeRequest(VodConfig.get().getHome())
+            override fun home(): Result = homeRequest().call()
 
             override fun category(
                 key: String,
@@ -144,7 +146,7 @@ open class SiteViewModel(
     }
 
     open fun homeContent() {
-        execute(TaskType.RESULT, result, gateway::home)
+        execute(TaskType.RESULT, result, gateway.homeRequest())
     }
 
     open fun categoryContent(
@@ -344,6 +346,7 @@ open class SiteViewModel(
                     synchronized(this) {
                         if (!cleared && taskId.get() == currentId) {
                             futures.remove(type, future)
+                            if (callable is HomeRequest) callable.finish(value, null)
                             if (type == TaskType.RESULT) publishResult(currentId, value)
                             else liveData?.postValue(value)
                         }
@@ -353,6 +356,7 @@ open class SiteViewModel(
                     synchronized(this) {
                         if (!cleared && taskId.get() == currentId) {
                             futures.remove(type, future)
+                            if (callable is HomeRequest) callable.finish(null, error)
                             if (error !is CancellationException && liveData != null) {
                                 val value = requestFailure(type, error)
                                 if (type == TaskType.RESULT) publishResult(currentId, value)
@@ -407,6 +411,8 @@ open class SiteViewModel(
     }
 
     interface ContentGateway {
+        fun homeRequest(): Callable<Result?> = Callable(::home)
+
         @Throws(Exception::class)
         fun home(): Result?
 

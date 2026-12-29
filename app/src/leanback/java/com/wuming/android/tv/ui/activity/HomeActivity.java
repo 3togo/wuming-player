@@ -253,10 +253,16 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
     private void openTypesAfterSiteChange(Result result) {
         if (!mOpenTypesAfterSiteChange) return;
         mOpenTypesAfterSiteChange = false;
+        if (!result.getList().isEmpty()) return;
+        if (getHome().hasCollectionCategories()) {
+            // Home already tried the configured pages. Never auto-open an unrelated tab.
+            Notify.show(R.string.collection_home_empty);
+            return;
+        }
         // Mobile renders provider categories directly on its home fragment. Leanback
         // keeps them in VodActivity, so category-only providers (for example 我的云盘)
         // must be opened here or selecting them appears to do nothing.
-        if (result.getList().isEmpty() && !result.getTypes().isEmpty()) VodActivity.start(this, result);
+        if (!result.getTypes().isEmpty()) VodActivity.start(this, result);
     }
 
     private void setAdapter() {
@@ -277,9 +283,10 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
             Site homeSite = VodConfig.get().getHome();
             if (!homeSite.getKey().isEmpty()) {
                 prefetchedHomeKey = homeSite.getKey();
+                com.wuming.android.tv.api.HomeRequest request = new com.wuming.android.tv.api.HomeRequest(homeSite);
                 Task.execute(() -> {
                     try {
-                        prefetchedResult = com.wuming.android.tv.api.SiteApi.homeContent(homeSite);
+                        prefetchedResult = request.prefetch();
                     } catch (Exception e) {
                         prefetchedResult = null;
                     }
