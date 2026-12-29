@@ -1,15 +1,15 @@
 {
   "schema": 1,
   "channel": "verification",
-  "code": 1,
+  "code": 2,
   "keyId": "7d910a93-88e8-4838-a208-28b9a4381c96",
   "entry": "catalog.json",
-  "sha256": "95f1f14097e3c2b250b90fec7382b29e9b04789ee2ec348a57f13a6cc37a80ac",
-  "size": 39243,
-  "archiveSha256": "0b7465ba06957b35ba1d966cc068eabdffef5cc13536b171883e410c6d0e0326",
-  "archiveSize": 7965,
-  "url": "https://github.com/3togo/wuming-player/releases/download/private-components-verification-2/source-catalog-verification-1.zip",
+  "sha256": "e47b6f40c2ddf8f8bf6ca3bc273d76b8ec5587902a8a260b44ce84f04d6e407a",
+  "size": 40452,
+  "archiveSha256": "775b952fa3a869d918fb3f369be48427907028ae95ed383118890b09fc7ecde6",
+  "archiveSize": 8146,
+  "url": "https://github.com/3togo/wuming-player/releases/download/source-catalog-verification-2/source-catalog-verification-2.zip",
   "mirrors": [
-    "https://github.com/3togo/TV-updates/releases/download/private-components-verification-2/source-catalog-verification-1.zip"
+    "https://github.com/3togo/TV-updates/releases/download/source-catalog-verification-2/source-catalog-verification-2.zip"
   ]
 }
