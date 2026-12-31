@@ -88,4 +88,16 @@
     <string name="push_clip">推送剪貼簿內容</string>
     <string name="push_info">使用手機掃描 QR Code，或於瀏覽器輸入網址\n<xliff:g name="name">%s</xliff:g></string>
 
+    <string name="player_progress_line">全螢幕播放進度條高度</string>
+    <string name="player_progress_opacity">全螢幕播放進度條不透明度</string>
+    <string name="player_progress_color">全螢幕播放進度條顏色</string>
+    <string name="progress_white">白色</string>
+    <string name="progress_red">紅色</string>
+    <string name="progress_orange">橙色</string>
+    <string name="progress_yellow">黃色</string>
+    <string name="progress_green">綠色</string>
+    <string name="progress_cyan">青色</string>
+    <string name="progress_blue">藍色</string>
+    <string name="progress_purple">紫色</string>
+    <string name="progress_rgb_matrix">RGB 矩陣</string>
 </resources>

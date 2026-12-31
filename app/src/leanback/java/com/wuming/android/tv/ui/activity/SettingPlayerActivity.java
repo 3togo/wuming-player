@@ -13,9 +13,11 @@ import androidx.viewbinding.ViewBinding;
 
 import com.wuming.android.tv.R;
 import com.wuming.android.tv.databinding.ActivitySettingPlayerBinding;
+import com.wuming.android.tv.databinding.ViewProgressSettingBinding;
 import com.wuming.android.tv.impl.BufferCallback;
 import com.wuming.android.tv.impl.SpeedCallback;
 import com.wuming.android.tv.impl.UaCallback;
+import com.wuming.android.tv.ui.PlaybackProgressLine;
 import com.wuming.android.tv.ui.SettingsOperations;
 import com.wuming.android.tv.ui.base.BaseActivity;
 import com.wuming.android.tv.ui.dialog.BufferDialog;
@@ -25,6 +27,7 @@ import com.wuming.android.tv.utils.ResUtil;
 import com.wuming.android.tv.utils.TvAlertDialogBuilder;
 
 import java.text.DecimalFormat;
+import java.util.function.IntSupplier;
 
 public class SettingPlayerActivity extends BaseActivity implements UaCallback, BufferCallback, SpeedCallback {
 
@@ -105,6 +108,15 @@ public class SettingPlayerActivity extends BaseActivity implements UaCallback, B
         mBinding.change.setOnClickListener(this::setChange);
         mBinding.invert.setOnClickListener(this::setInvert);
         mBinding.videoInfo.setOnClickListener(this::setVideoInfo);
+        bindProgressSetting(mBinding.progressLine, R.string.player_progress_line,
+                PlaybackProgressLine.heightChoices(getString(R.string.setting_off)),
+                PlaybackProgressLine::getHeightStep, PlaybackProgressLine::setHeightStep);
+        bindProgressSetting(mBinding.progressOpacity, R.string.player_progress_opacity,
+                PlaybackProgressLine.opacityChoices(),
+                PlaybackProgressLine::getOpacityIndex, PlaybackProgressLine::setOpacityIndex);
+        bindProgressSetting(mBinding.progressColor, R.string.player_progress_color,
+                PlaybackProgressLine.colorChoices(this),
+                PlaybackProgressLine::getColorIndex, PlaybackProgressLine::setColorIndex);
         mBinding.playbackTextSize.setOnClickListener(view -> {
             String[] choices = {"40%", "60%", "80%", "100%", "120%", "140%", "160%"};
             new TvAlertDialogBuilder(this).setTitle(R.string.player_overlay_text_size)
@@ -263,7 +275,17 @@ public class SettingPlayerActivity extends BaseActivity implements UaCallback, B
         });
     }
 
-    private void showChoice(int title, String[] items, int checked, ChoiceCallback callback) {
+    private void bindProgressSetting(ViewProgressSettingBinding row, int title, CharSequence[] choices,
+                                     IntSupplier current, ChoiceCallback save) {
+        row.progressLabel.setText(title);
+        row.progressValue.setText(choices[current.getAsInt()]);
+        row.getRoot().setOnClickListener(view -> showChoice(title, choices, current.getAsInt(), which -> {
+            save.onChoice(which);
+            row.progressValue.setText(choices[which]);
+        }));
+    }
+
+    private void showChoice(int title, CharSequence[] items, int checked, ChoiceCallback callback) {
         androidx.appcompat.app.AlertDialog choice = new TvAlertDialogBuilder(this).setTitle(title).setNegativeButton(R.string.dialog_negative, null).setSingleChoiceItems(items, checked, (dialog, which) -> {
             callback.onChoice(which);
             dialog.dismiss();

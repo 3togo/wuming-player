@@ -48,6 +48,7 @@ import com.wuming.android.tv.library.PlaylistEpisodeSelection;
 import com.wuming.android.tv.library.PlaylistPlaybackPolicy;
 import com.wuming.android.tv.library.PlaylistStore;
 import com.wuming.android.tv.service.PlaybackService;
+import com.wuming.android.tv.ui.PlaybackProgressLine;
 import com.wuming.android.tv.ui.adapter.ArrayAdapter;
 import com.wuming.android.tv.ui.adapter.EpisodeAdapter;
 import com.wuming.android.tv.ui.adapter.FlagAdapter;
@@ -92,6 +93,7 @@ public class VideoActivity extends BaseVideoActivity implements CustomKeyDownVod
 
     private final VideoFocusHelper mFocus = new VideoFocusHelper(this::findViewById);
 
+    private int mProgressHeightStep;
     private ArrayAdapter mArrayAdapter;
     private PartAdapter mPartAdapter;
     private CustomKeyDownVod mKeyDown;
@@ -211,6 +213,7 @@ public class VideoActivity extends BaseVideoActivity implements CustomKeyDownVod
 
         mClock = Clock.create(mBinding.widget.clock);
         mVideoClock = Clock.create(mBinding.videoClock).format("HH:mm");
+        mVideoClock.setCallback(time -> updateProgressLine());
         mKeyDown = CustomKeyDownVod.create(this);
         mSkipMarker = new SkipMarkerController(this);
         mSpeedScale = new SpeedScaleController(this, mBinding);
@@ -550,6 +553,7 @@ public class VideoActivity extends BaseVideoActivity implements CustomKeyDownVod
         if (flagPos >= 0 && flagPos < mFlagAdapter.getItemCount()) mBinding.flag.setSelectedPosition(flagPos);
         mKeyDown.setFull(true);
         setFullscreen(true);
+        updateProgressLine();
         updateVideoInfo();
         setDanmakuSize();
         mFocus2 = null;
@@ -566,6 +570,7 @@ public class VideoActivity extends BaseVideoActivity implements CustomKeyDownVod
         getFocus1().requestFocus();
         mKeyDown.setFull(false);
         setFullscreen(false);
+        updateProgressLine();
         setDanmakuSize();
         mFocus2 = null;
         hideInfo();
@@ -784,6 +789,11 @@ public class VideoActivity extends BaseVideoActivity implements CustomKeyDownVod
     private void hideCenter() {
         mBinding.widget.overlayAction.setImageResource(R.drawable.ic_widget_play);
         hideInfo();
+    }
+
+    private void updateProgressLine() {
+        boolean show = isFullscreen() && isOwner();
+        PlaybackProgressLine.render(mBinding.progressLine, show ? controller() : null, mProgressHeightStep);
     }
 
     private void refreshProgress() {
@@ -1069,6 +1079,8 @@ public class VideoActivity extends BaseVideoActivity implements CustomKeyDownVod
     protected void onStart() {
         super.onStart();
         com.wuming.android.tv.ui.PlaybackTextSize.apply(mBinding.videoInfo, mBinding.videoClock);
+        mProgressHeightStep = PlaybackProgressLine.getHeightStep();
+        PlaybackProgressLine.applyAppearance(mBinding.progressLine);
         mClock.start();
         mVideoClock.start();
     }

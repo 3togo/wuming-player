@@ -32,4 +32,23 @@
     <color name="item_on_surface">#FFFFFF</color>
     <color name="item_on_surface_variant">#CCFFFFFF</color>
 
+    <color name="progress_orange">#FF9800</color>
+    <color name="progress_cyan">#00E5FF</color>
+    <color name="progress_purple">#B388FF</color>
+    <!-- These are video overlay colors. Opacity is applied separately to the view. -->
+    <array name="progress_bar_colors">
+        <item>@color/white</item>
+        <item>@color/ranking_red</item>
+        <item>@color/progress_orange</item>
+        <item>@color/yellow_500</item>
+        <item>@color/green_a_400</item>
+        <item>@color/progress_cyan</item>
+        <item>@color/blue_500</item>
+        <item>@color/progress_purple</item>
+    </array>
+    <array name="progress_matrix_channels">
+        <item>#FFFF0000</item>
+        <item>#FF00FF00</item>
+        <item>#FF0000FF</item>
+    </array>
 </resources>

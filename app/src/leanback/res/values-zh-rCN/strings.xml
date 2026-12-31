@@ -88,4 +88,16 @@
     <string name="push_clip">推送剪贴板内容</string>
     <string name="push_info">使用手机扫描二维码，或于浏览器访问地址\n<xliff:g name="name">%s</xliff:g></string>
 
+    <string name="player_progress_line">全屏播放进度条高度</string>
+    <string name="player_progress_opacity">全屏播放进度条不透明度</string>
+    <string name="player_progress_color">全屏播放进度条颜色</string>
+    <string name="progress_white">白色</string>
+    <string name="progress_red">红色</string>
+    <string name="progress_orange">橙色</string>
+    <string name="progress_yellow">黄色</string>
+    <string name="progress_green">绿色</string>
+    <string name="progress_cyan">青色</string>
+    <string name="progress_blue">蓝色</string>
+    <string name="progress_purple">紫色</string>
+    <string name="progress_rgb_matrix">RGB 矩阵</string>
 </resources>

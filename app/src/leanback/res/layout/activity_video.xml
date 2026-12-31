@@ -37,6 +37,13 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent" />
 
+        <View
+            android:id="@+id/progressLine"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/vs_0"
+            android:layout_gravity="bottom"
+            android:importantForAccessibility="no" />
+
         <include
             android:id="@+id/control"
             layout="@layout/view_control_vod"

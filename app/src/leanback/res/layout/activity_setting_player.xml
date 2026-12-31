@@ -578,6 +578,18 @@
 
         </androidx.appcompat.widget.LinearLayoutCompat>
 
+        <include
+            android:id="@+id/progressLine"
+            layout="@layout/view_progress_setting" />
+
+        <include
+            android:id="@+id/progressOpacity"
+            layout="@layout/view_progress_setting" />
+
+        <include
+            android:id="@+id/progressColor"
+            layout="@layout/view_progress_setting" />
+
         <androidx.appcompat.widget.LinearLayoutCompat
                 android:tag="settings-row"
             android:id="@+id/playbackTextSize"

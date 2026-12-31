@@ -85,4 +85,16 @@
     <string name="push_clip">Push clipboard content</string>
     <string name="push_info">Scan QR Code or enter the URL in browser\n<xliff:g name="name">%s</xliff:g></string>
 
+    <string name="player_progress_line">Full-screen progress bar height</string>
+    <string name="player_progress_opacity">Full-screen progress bar opacity</string>
+    <string name="player_progress_color">Full-screen progress bar color</string>
+    <string name="progress_white">White</string>
+    <string name="progress_red">Red</string>
+    <string name="progress_orange">Orange</string>
+    <string name="progress_yellow">Yellow</string>
+    <string name="progress_green">Green</string>
+    <string name="progress_cyan">Cyan</string>
+    <string name="progress_blue">Blue</string>
+    <string name="progress_purple">Purple</string>
+    <string name="progress_rgb_matrix">RGB Matrix</string>
 </resources>
