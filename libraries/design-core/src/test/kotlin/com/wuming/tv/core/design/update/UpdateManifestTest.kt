@@ -253,11 +253,21 @@ class UpdateManifestTest {
         }
         assertThrows(IllegalArgumentException::class.java) { UpdateManifest.playerFeedPath("../release") }
     }
+    @Test fun encryptedFeedsUseMainForBothRepositories() {
+        for (channel in listOf("verification", "release", "debug")) {
+            fun expected(kind: String) = listOf("wuming-player", "TV-updates").map {
+                "https://raw.githubusercontent.com/3togo/$it/main/channels/$kind-$channel.json"
+            }
+            assertEquals(expected("sdk-companion"), EncryptedSdkUpdates.feeds(channel))
+            assertEquals(expected("source-catalog"), EncryptedCatalogUpdates.feeds(channel))
+        }
+    }
+
     @Test fun bothPublicRepositoriesAndTheExistingGiteeFallbackRemainAvailable() {
         val feeds = UpdateManifest.playerFeeds("3togo/wuming-player", "verification")
         assertEquals(listOf(
-            "https://raw.githubusercontent.com/3togo/wuming-player/refs/heads/release/catalog-testing/channels/player-verification.json",
-            "https://raw.githubusercontent.com/3togo/TV-updates/refs/heads/release/catalog-testing/channels/player-verification.json",
+            "https://raw.githubusercontent.com/3togo/wuming-player/main/channels/player-verification.json",
+            "https://raw.githubusercontent.com/3togo/TV-updates/main/channels/player-verification.json",
             "https://gitee.com/freetogo/TV-updates/raw/catalog-testing/channels/verification.json"), feeds)
         assertEquals(2, UpdateManifest.playerFeeds("3togo/wuming-player", "release").size)
         assertTrue(UpdateManifest.playerFeeds("", "verification").isEmpty())

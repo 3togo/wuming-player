@@ -72,10 +72,7 @@ object EncryptedCatalogUpdates {
 internal object EncryptedUpdateMetadata {
     fun feeds(channel: String, kind: String): List<String> {
         UpdateManifest.playerFeedPath(channel)
-        val ref = if (channel == "verification") "refs/heads/release/catalog-testing" else "main"
-        return listOf("3togo/wuming-player", requireNotNull(UpdateManifest.githubMirror("3togo/wuming-player"))).map {
-            "https://raw.githubusercontent.com/$it/$ref/channels/$kind-$channel.json"
-        }
+        return UpdateManifest.githubFeeds("3togo/wuming-player", "channels/$kind-$channel.json")
     }
     fun key(root: JsonObject, expected: String) {
         require(expected.matches(Regex("[A-Za-z0-9-]{1,64}")) && root["keyId"]?.asString == expected) {

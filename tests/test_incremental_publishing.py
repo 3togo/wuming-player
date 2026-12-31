@@ -47,6 +47,7 @@ class PreviewTest(unittest.TestCase):
         if path.endswith('/commits/main'):
             return dict(sha=self.commit)
         if path.startswith(pub.TV_FEED):
+            self.assertEqual(pub.TV_FEED + '?ref=main', path)
             return dict(sha='original', content=base64.b64encode(json.dumps(self.live or self.old).encode()))
         if path.endswith('?per_page=100&page=1'):
             tag = 'v6.4.5-player-preview.687'
@@ -78,7 +79,7 @@ class PreviewTest(unittest.TestCase):
         else:
             self.assertEqual(('gh', 'api', pub.TV_FEED, '--method', 'PUT'), args[:5])
             body = json.loads(kwargs['input'])
-            self.assertEqual(('original', pub.TV_BRANCH), (body['sha'], body['branch']))
+            self.assertEqual(('original', 'main'), (body['sha'], body['branch']))
             self.live = json.loads(base64.b64decode(body['content']))
             self.events.append('feed')
 

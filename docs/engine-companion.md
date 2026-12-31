@@ -112,7 +112,8 @@ There are three independent channels. The player checks ordinary public APK feed
 The optional private companion checks `channels/sdk-companion-<channel>.json` for
 its own ABI and package, and `channels/source-catalog-<channel>.json` for data-only
 catalog updates. Both use the existing public repository pair. Verification feeds
-live on `release/catalog-testing`; ordinary release feeds live on `main`.
+and ordinary release feeds live on `main`. Each repository automatically
+fast-forwards `release/catalog-testing` for previously installed versions.
 
 Install companion version 2 once from the private repository: version 1 has no
 archive key or update screen. After that bootstrap, the TV needs no GitHub token

@@ -1,0 +1,39 @@
+name: Sync verification feeds for existing installations
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'channels/*verification.json'
+      - '.github/workflows/sync-verification-feeds.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-verification-feeds
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Fast-forward the compatibility branch without rewriting history
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          target=$(gh api "$repo/git/ref/heads/main" --jq .object.sha)
+          files=$(gh api "$repo/contents/channels?ref=$target" --jq '.[].name')
+          for name in verification player-verification sdk-companion-verification source-catalog-verification; do
+            grep -Fxq "$name.json" <<< "$files" || { echo "Missing $name.json"; exit 1; }
+          done
+          ref=heads/release/catalog-testing
+          if [[ $(gh api "$repo/git/ref/$ref" --jq .object.sha) != "$target" ]]; then
+            gh api --method PATCH "$repo/git/refs/$ref" -f sha="$target" -F force=false
+          fi
+          test "$(gh api "$repo/git/ref/$ref" --jq .object.sha)" = "$target"

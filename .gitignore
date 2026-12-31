@@ -12,6 +12,7 @@ bin/
 !.github/workflows/
 .github/workflows/*
 !.github/workflows/updater-regressions.yml
+!.github/workflows/sync-verification-feeds.yml
 .settings
 *build
 # Gradle output only: `scripts/build/` holds checked-in build scripts, not a build dir.

@@ -112,8 +112,17 @@ checks. The Auto update switch still governs independent startup checks by a
 matching companion. Manual checks leave that preference unchanged.
 
 The testing player uses `channels/player-verification.json` on the
-`release/catalog-testing` branch of both GitHub repositories. Publish and verify
+`main` branch of both GitHub repositories. Publish and verify
 the signed assets before advancing this feed.
+
+Each repository fast-forwards its own `release/catalog-testing` branch from
+`main` when a verification feed changes. Older installations keep their URLs.
+Keep all four verification manifests, including the older `verification.json`.
+The public player and ARM32 TV feeds serve different packages, so preserve
+each repository's own manifests. Never publish directly to the compatibility
+branch. If synchronization fails, check for missing files or divergent commits,
+preserve any newer manifests on `main`, and rerun the sync workflow on `main`.
+Check both branch URLs before considering the rollout complete.
 
 The verification app also reads `channels/verification.json` on the
 `catalog-testing` branch of the `freetogo/TV-updates` Gitee mirror. Both
@@ -398,7 +407,7 @@ the final feed write, check the live version before running it again.
 The publisher chooses the next code above both the dedicated testing feed
 and the local version. It verifies both full downloads on GitHub, then publishes
 the patch and includes only verified patch URLs. It updates only
-`TV-updates` on `release/catalog-testing` with a guarded write and reads it
+`TV-updates` on `main` with a guarded write and reads it
 back. Production stays unchanged.
 
 Set `WUMING_GITEE_REPOSITORY` to the Gitee owner/repository for automatic

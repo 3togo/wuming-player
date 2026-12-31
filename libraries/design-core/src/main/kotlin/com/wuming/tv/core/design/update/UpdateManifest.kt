@@ -24,15 +24,14 @@ object UpdateManifest {
         return "channels/player-$channel.json"
     }
 
+    internal fun githubFeeds(repository: String, path: String): List<String> =
+        listOfNotNull(repository, githubMirror(repository)).map {
+            "https://raw.githubusercontent.com/$it/main/$path"
+        }
+
     @JvmStatic fun playerFeeds(repository: String, channel: String): List<String> {
         if (repository.isBlank()) return emptyList()
-        val ref = if (channel == "verification") "refs/heads/release/catalog-testing" else "main"
-        val path = playerFeedPath(channel)
-        return listOfNotNull(
-            "https://raw.githubusercontent.com/$repository/$ref/$path",
-            githubMirror(repository)?.let { "https://raw.githubusercontent.com/$it/$ref/$path" },
-            giteeFeed(repository, channel),
-        )
+        return githubFeeds(repository, playerFeedPath(channel)) + listOfNotNull(giteeFeed(repository, channel))
     }
 
     private const val GITEE_REPOSITORY = "freetogo/TV-updates"

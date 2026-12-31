@@ -484,7 +484,7 @@ def publish_public_pair(policy, channels):
         mirror_commit()
 
 
-TV_BRANCH = 'release/catalog-testing'
+TV_BRANCH = 'main'
 TV_FEED = 'repos/3togo/TV-updates/contents/channels/player-verification.json'
 TV_ID = dict(packageName=LEGACY_PACKAGE + '.verification', mode='leanback', abi='armeabi_v7a',
              certificateSha256='43835468ebb93b20aa34c1fc12775583f1b6b6280ff87826b0ef6b1425a1795b')
