@@ -12,6 +12,15 @@ class PlaybackProgressLineTest {
         assertEquals(2, PlaybackProgressLine.pixels(1080, step))
     }
 
+    @Test fun toggleRestoresEachHeightAndDefaultsForMissingOrInvalidHistory() {
+        for (step in 1..5) {
+            val off = PlaybackProgressLine.toggledHeight(step, 2)
+            assertEquals(0, off)
+            assertEquals(step, PlaybackProgressLine.toggledHeight(off, step))
+        }
+        for (invalid in listOf(-1, 0, 6)) assertEquals(2, PlaybackProgressLine.toggledHeight(0, invalid))
+    }
+
     @Test fun offersOffAndTenthsOfAPercent() {
         assertEquals(listOf("Off", "0.1%", "0.2%", "0.3%", "0.4%", "0.5%"), PlaybackProgressLine.heightChoices("Off").toList())
     }

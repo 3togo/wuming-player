@@ -159,6 +159,14 @@
         </com.google.android.material.textview.MaterialTextView>
 
         <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/toggleProgress"
+            style="@style/Control"
+            android:layout_marginEnd="@dimen/vs_12"
+            tools:text="@string/hide_progress_bar" >
+            <tag android:id="@id/tag_typography_role" android:value="label" />
+        </com.google.android.material.textview.MaterialTextView>
+
+        <com.google.android.material.textview.MaterialTextView
             android:id="@+id/timer"
             style="@style/Control"
             android:layout_marginEnd="@dimen/vs_12"

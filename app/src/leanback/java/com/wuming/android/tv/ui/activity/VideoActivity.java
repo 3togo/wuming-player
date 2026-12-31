@@ -253,6 +253,10 @@ public class VideoActivity extends BaseVideoActivity implements CustomKeyDownVod
         mBinding.control.action.subtitleTracks.setUpListener(this::onSubtitleClick);
         mBinding.control.action.subtitleTracks.setDownListener(this::onSubtitleClick);
         mBinding.control.action.loop.setOnClickListener(view -> onLoop());
+        mBinding.control.action.toggleProgress.setOnClickListener(view -> {
+            PlaybackProgressLine.toggle();
+            refreshProgressSetting();
+        });
         mBinding.control.action.timer.setOnClickListener(view -> TimerDialog.create().show(this));
         mBinding.control.action.streamTools.setOnClickListener(view -> onInfo());
         mBinding.control.action.actionInfo.setOnClickListener(view -> onVideoInfo());
@@ -791,6 +795,13 @@ public class VideoActivity extends BaseVideoActivity implements CustomKeyDownVod
         hideInfo();
     }
 
+    private void refreshProgressSetting() {
+        mProgressHeightStep = PlaybackProgressLine.getHeightStep();
+        mBinding.control.action.toggleProgress.setText(mProgressHeightStep == 0
+                ? R.string.show_progress_bar : R.string.hide_progress_bar);
+        updateProgressLine();
+    }
+
     private void updateProgressLine() {
         boolean show = isFullscreen() && isOwner();
         PlaybackProgressLine.render(mBinding.progressLine, show ? controller() : null, mProgressHeightStep);
@@ -1079,8 +1090,8 @@ public class VideoActivity extends BaseVideoActivity implements CustomKeyDownVod
     protected void onStart() {
         super.onStart();
         com.wuming.android.tv.ui.PlaybackTextSize.apply(mBinding.videoInfo, mBinding.videoClock);
-        mProgressHeightStep = PlaybackProgressLine.getHeightStep();
         PlaybackProgressLine.applyAppearance(mBinding.progressLine);
+        refreshProgressSetting();
         mClock.start();
         mVideoClock.start();
     }

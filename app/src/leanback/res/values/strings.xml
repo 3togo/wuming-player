@@ -85,6 +85,8 @@
     <string name="push_clip">Push clipboard content</string>
     <string name="push_info">Scan QR Code or enter the URL in browser\n<xliff:g name="name">%s</xliff:g></string>
 
+    <string name="hide_progress_bar">Hide progress bar</string>
+    <string name="show_progress_bar">Show progress bar</string>
     <string name="player_progress_line">Full-screen progress bar height</string>
     <string name="player_progress_opacity">Full-screen progress bar opacity</string>
     <string name="player_progress_color">Full-screen progress bar color</string>

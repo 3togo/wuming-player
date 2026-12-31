@@ -88,6 +88,8 @@
     <string name="push_clip">推送剪贴板内容</string>
     <string name="push_info">使用手机扫描二维码，或于浏览器访问地址\n<xliff:g name="name">%s</xliff:g></string>
 
+    <string name="hide_progress_bar">隐藏进度条</string>
+    <string name="show_progress_bar">显示进度条</string>
     <string name="player_progress_line">全屏播放进度条高度</string>
     <string name="player_progress_opacity">全屏播放进度条不透明度</string>
     <string name="player_progress_color">全屏播放进度条颜色</string>

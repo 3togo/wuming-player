@@ -88,6 +88,8 @@
     <string name="push_clip">推送剪貼簿內容</string>
     <string name="push_info">使用手機掃描 QR Code，或於瀏覽器輸入網址\n<xliff:g name="name">%s</xliff:g></string>
 
+    <string name="hide_progress_bar">隱藏進度條</string>
+    <string name="show_progress_bar">顯示進度條</string>
     <string name="player_progress_line">全螢幕播放進度條高度</string>
     <string name="player_progress_opacity">全螢幕播放進度條不透明度</string>
     <string name="player_progress_color">全螢幕播放進度條顏色</string>

@@ -22,6 +22,8 @@ import kotlin.math.roundToInt
 object PlaybackProgressLine {
     private const val HEIGHT_STEP = "leanback_playback_progress_percent"
     private const val LEGACY_ENABLED = "leanback_playback_progress_line"
+    private const val LAST_HEIGHT = "leanback_playback_progress_last_height"
+    private const val DEFAULT_STEP = 2
     private const val MAX_STEP = 5
     private const val OPACITY_INDEX = "leanback_playback_progress_opacity_index"
     private const val OPACITY_COUNT = 10
@@ -94,9 +96,20 @@ object PlaybackProgressLine {
 
     // Keep the saved choice index. Zero is Off, and each step now represents 0.1% of screen height.
     @JvmStatic var heightStep: Int
-        get() = Prefers.getInt(HEIGHT_STEP, if (Prefers.getBoolean(LEGACY_ENABLED, true)) 2 else 0)
+        get() = Prefers.getInt(HEIGHT_STEP, if (Prefers.getBoolean(LEGACY_ENABLED, true)) DEFAULT_STEP else 0)
             .coerceIn(0, MAX_STEP)
-        set(value) = Prefers.put(HEIGHT_STEP, value.coerceIn(0, MAX_STEP))
+        set(value) {
+            val step = value.coerceIn(0, MAX_STEP)
+            if (step == 0) heightStep.takeIf { it > 0 }?.let { Prefers.put(LAST_HEIGHT, it) }
+            Prefers.put(HEIGHT_STEP, step)
+        }
+
+    internal fun toggledHeight(current: Int, last: Int): Int =
+        if (current > 0) 0 else last.takeIf { it in 1..MAX_STEP } ?: DEFAULT_STEP
+
+    @JvmStatic fun toggle() {
+        heightStep = toggledHeight(heightStep, Prefers.getInt(LAST_HEIGHT, DEFAULT_STEP))
+    }
 
     @JvmStatic fun heightChoices(off: String): Array<String> =
         Array(MAX_STEP + 1) { if (it == 0) off else "0.$it%" }
